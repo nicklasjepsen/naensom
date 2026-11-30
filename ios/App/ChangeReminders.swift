@@ -55,24 +55,25 @@ final class ChangeReminderController: ObservableObject {
 
     /// Puts a part's reminder off, from the app or from the notification's action. It comes back
     /// when the time is up unless the part was changed meanwhile.
-    func snooze(_ part: PumpPart, lastAt: Date, for choice: ChangeSnoozeChoice, now: Date = Date()) {
+    func snooze(_ part: PumpPart, lastAt: Date, for choice: ChangeSnoozeChoice, settings: FollowSettings, now: Date = Date()) {
         let until = now.addingTimeInterval(choice.interval)
         var next = snoozes
         next[part] = ChangeSnooze(lastAt: lastAt, until: until)
         store(next)
         center.removeDeliveredNotifications(withIdentifiers: [Self.identifier(part)])
-        schedule(ChangeReminder(part: part, lastAt: lastAt, fireAt: until), now: now)
+        let worksUntil = ChangeReminders.worksUntil(part, lastAt: lastAt, settings: settings, at: until)
+        schedule(ChangeReminder(part: part, lastAt: lastAt, fireAt: until, worksUntil: worksUntil), now: now)
     }
 
     /// A tapped snooze action. Answers whether the response was one.
     @discardableResult
-    func handle(action: String, part: String?, lastAt: Double?) -> Bool {
+    func handle(action: String, part: String?, lastAt: Double?, settings: FollowSettings) -> Bool {
         guard action.hasPrefix(Self.snoozePrefix),
               let choice = ChangeSnoozeChoice(rawValue: String(action.dropFirst(Self.snoozePrefix.count))),
               let part = part.flatMap(PumpPart.init(rawValue:)),
               let lastAt
         else { return false }
-        snooze(part, lastAt: Date(timeIntervalSince1970: lastAt), for: choice)
+        snooze(part, lastAt: Date(timeIntervalSince1970: lastAt), for: choice, settings: settings)
         return true
     }
 
@@ -90,7 +91,9 @@ final class ChangeReminderController: ObservableObject {
     private func schedule(_ reminder: ChangeReminder, now: Date) {
         let content = UNMutableNotificationContent()
         content.title = Self.title(reminder.part)
-        content.body = L("changes.last", Self.time(reminder.lastAt))
+        // A sensor in its grace period has expired and still works: say until when, first.
+        let last = L("changes.last", Self.time(reminder.lastAt))
+        content.body = reminder.worksUntil.map { L("reminder.change.worksUntil", Self.time($0)) + " " + last } ?? last
         content.sound = .default
         content.threadIdentifier = "changes"
         content.categoryIdentifier = Self.category

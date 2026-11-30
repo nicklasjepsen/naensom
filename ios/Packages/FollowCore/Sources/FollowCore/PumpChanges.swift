@@ -54,48 +54,73 @@ public enum PumpCountdown: Equatable, Sendable {
     case now
     case due(Int, Unit)
     case overdue(Int, Unit)
+    /// Expired and still working (a sensor's grace period): the time until it stops.
+    case grace(Int, Unit)
+    /// The grace period is over: the time since it stopped.
+    case stopped(Int, Unit)
 
     public static let defaultDays = 3
     /// Ten days for a sensor (Dexcom G7).
     public static let defaultSensorDays = 10
     public static let dayChoices = 1...15
+    /// The hours a sensor keeps working after its days are over: twelve for a Dexcom G7.
+    public static let defaultSensorGraceHours = 12
+    /// No grace period, or the G7's twelve hours.
+    public static let graceChoices = [0, 12]
+    public static let graceRange = 0...24
 
     /// When a part is due: its last fill plus its interval in days.
     public static func dueAt(lastAt: Date?, days: Int) -> Date? {
         lastAt.map { $0.addingTimeInterval(TimeInterval(days) * 86_400) }
     }
 
+    /// When a part with a grace period stops working: its due time plus the grace. Nil without a
+    /// due time or without a grace period.
+    public static func endsAt(dueAt: Date?, graceHours: Int) -> Date? {
+        guard let dueAt, graceHours > 0 else { return nil }
+        return dueAt.addingTimeInterval(TimeInterval(graceHours) * 3600)
+    }
+
     /// Whole days from 22 hours (rounded, so 30 hours is "1 day" and 40 hours "2 days"), hours from
     /// an hour, minutes below that; within a minute either way it is "now". The same rules as the
     /// web app's countdown (`web/src/components/pump/change-text.ts`).
-    public static func to(_ dueAt: Date?, now: Date) -> PumpCountdown {
+    ///
+    /// A part with a grace period (`endsAt`) is never overdue: from its due time it is in its
+    /// grace, counted to `endsAt`, and after that it has stopped, counted from `endsAt`.
+    public static func to(_ dueAt: Date?, now: Date, endsAt: Date? = nil) -> PumpCountdown {
         guard let dueAt else { return .unknown }
         let seconds = dueAt.timeIntervalSince(now)
+        if let endsAt, seconds < 60 {
+            let left = endsAt.timeIntervalSince(now)
+            if abs(left) < 60 { return .now }
+            let (value, unit) = scale(abs(left))
+            return left > 0 ? .grace(value, unit) : .stopped(value, unit)
+        }
         let distance = abs(seconds)
         if distance < 60 { return .now }
-        let value: Int
-        let unit: Unit
-        if distance >= 22 * 3600 {
-            value = max(1, Int((distance / 86_400).rounded(.toNearestOrAwayFromZero)))
-            unit = .day
-        } else if distance >= 3600 {
-            value = Int((distance / 3600).rounded(.toNearestOrAwayFromZero))
-            unit = .hour
-        } else {
-            value = max(1, Int((distance / 60).rounded(.toNearestOrAwayFromZero)))
-            unit = .minute
-        }
+        let (value, unit) = scale(distance)
         return seconds > 0 ? .due(value, unit) : .overdue(value, unit)
+    }
+
+    private static func scale(_ distance: TimeInterval) -> (Int, Unit) {
+        if distance >= 22 * 3600 {
+            return (max(1, Int((distance / 86_400).rounded(.toNearestOrAwayFromZero))), .day)
+        }
+        if distance >= 3600 {
+            return (Int((distance / 3600).rounded(.toNearestOrAwayFromZero)), .hour)
+        }
+        return (max(1, Int((distance / 60).rounded(.toNearestOrAwayFromZero))), .minute)
     }
 
     public var isPastDue: Bool {
         switch self {
-        case .now, .overdue: return true
+        case .now, .overdue, .grace, .stopped: return true
         default: return false
         }
     }
 
-    /// "Skiftes om 1 dag" / "Change in 1 day", "Skulle skiftes for 3 timer siden" / "Was due 3 hours ago".
+    /// "Skiftes om 1 dag" / "Change in 1 day", "Skulle skiftes for 3 timer siden" / "Was due 3 hours ago",
+    /// "Udløbet, stopper om 11 timer" / "Expired, stops in 11 hours" in a grace period.
     public func text(in language: Language) -> String {
         switch (self, language) {
         case (.unknown, .da): return "Intet skift fra pumpen endnu"
@@ -106,6 +131,10 @@ public enum PumpCountdown: Equatable, Sendable {
         case (.due(let n, let unit), .en): return "Change in \(Self.amount(n, unit, .en))"
         case (.overdue(let n, let unit), .da): return "Skulle skiftes for \(Self.amount(n, unit, .da)) siden"
         case (.overdue(let n, let unit), .en): return "Was due \(Self.amount(n, unit, .en)) ago"
+        case (.grace(let n, let unit), .da): return "Udløbet, stopper om \(Self.amount(n, unit, .da))"
+        case (.grace(let n, let unit), .en): return "Expired, stops in \(Self.amount(n, unit, .en))"
+        case (.stopped(let n, let unit), .da): return "Stoppede for \(Self.amount(n, unit, .da)) siden"
+        case (.stopped(let n, let unit), .en): return "Stopped \(Self.amount(n, unit, .en)) ago"
         }
     }
 
@@ -152,23 +181,40 @@ extension NightscoutClient {
         return request
     }
 
-    /// The newest reservoir and site fill of the last 14 days. A token without read access to
-    /// treatments, or any other refusal, throws like the readings do.
+    /// The newest reservoir and site fill and sensor start of the last 14 days. A token without
+    /// read access to treatments, or any other refusal, throws like the readings do.
     public func pumpChanges(site: String, token: String, now: Date = Date()) async throws -> PumpChanges {
         let base = try Self.normalizeBaseURL(site)
-        var changes = PumpChanges()
+        var records: [ChangeRecord] = []
         let since = now.addingTimeInterval(-Self.changeWindow)
         for eventType in Self.changeEventTypes {
             let request = Self.changesRequest(baseURL: base, token: token, eventType: eventType, since: since)
             let (body, status) = try await transport.send(request)
             if status == 401 || status == 403 { throw NightscoutError.tokenRefused }
             guard (200..<300).contains(status) else { throw NightscoutError.status(status) }
-            for (part, at) in try Self.parseChanges(body, eventType: eventType, now: now) {
-                switch part {
-                case .cartridge: changes.cartridgeAt = max(changes.cartridgeAt ?? at, at)
-                case .cannula: changes.cannulaAt = max(changes.cannulaAt ?? at, at)
-                case .sensor: changes.sensorAt = max(changes.sensorAt ?? at, at)
-                }
+            records += try Self.parseChanges(body, eventType: eventType, now: now)
+        }
+        return Self.newest(of: records)
+    }
+
+    /// One change record: the part, its time, and whether the pump itself recorded it (it carries
+    /// the pump's event number) or someone typed it into careportal or a follower app.
+    public typealias ChangeRecord = (part: PumpPart, at: Date, fromPump: Bool)
+
+    /// The newest change of each part. The pump's own record wins: for a part the pump has
+    /// reported, a typed record is not counted, whatever its date. A typed sensor change can be
+    /// dated to a round hour, or to a day it was only planned for, and would otherwise move the
+    /// countdown. The same rule as the web app's reader (`NightscoutPumpSource.fetchChangesSince`).
+    public static func newest(of records: [ChangeRecord]) -> PumpChanges {
+        var changes = PumpChanges()
+        for part in PumpPart.allCases {
+            let ofPart = records.filter { $0.part == part }
+            let fromPump = ofPart.filter(\.fromPump)
+            let newest = (fromPump.isEmpty ? ofPart : fromPump).map(\.at).max()
+            switch part {
+            case .cartridge: changes.cartridgeAt = newest
+            case .cannula: changes.cannulaAt = newest
+            case .sensor: changes.sensorAt = newest
             }
         }
         return changes
@@ -181,20 +227,26 @@ extension NightscoutClient {
     /// The part each record of `eventType` is about, with its time. A tubing fill, another type, a
     /// record without a readable `created_at`, or one dated more than ten minutes ahead of `now` is
     /// skipped; anything not an array is refused.
-    public static func parseChanges(_ data: Data, eventType: String, now: Date = Date()) throws -> [(PumpPart, Date)] {
+    public static func parseChanges(_ data: Data, eventType: String, now: Date = Date()) throws -> [ChangeRecord] {
         guard let root = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]),
               let array = root as? [Any]
         else { throw NightscoutError.notNightscout }
-        var out: [(PumpPart, Date)] = []
+        var out: [ChangeRecord] = []
         for case let entry as [String: Any] in array {
             guard let type = entry["eventType"] as? String, type == eventType,
                   let created = entry["created_at"] as? String, let at = parseDate(created),
                   at <= now.addingTimeInterval(changeFutureSlack),
                   let part = part(eventType: type, notes: entry["notes"], reason: entry["reason"])
             else { continue }
-            out.append((part, at))
+            out.append((part: part, at: at, fromPump: hasPumpEventID(entry["pump_event_id"])))
         }
         return out
+    }
+
+    /// tconnectsync gives every record the pump's own event number, as text or as a number.
+    static func hasPumpEventID(_ value: Any?) -> Bool {
+        if let text = value as? String { return !text.trimmingCharacters(in: .whitespaces).isEmpty }
+        return value is NSNumber
     }
 
     /// "Cartridge Filled …" is the reservoir and "Tubing Filled …" nothing; any other `Site Change`

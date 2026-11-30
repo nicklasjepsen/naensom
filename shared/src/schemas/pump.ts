@@ -157,11 +157,24 @@ export const PUMP_CARTRIDGE_DAYS_DEFAULT = 3;
 export const PUMP_CANNULA_DAYS_DEFAULT = 3;
 export const PUMP_SENSOR_DAYS_DEFAULT = 10;
 
-/** One part on the countdown: the last change the pump recorded, when it is due, the interval. */
+/**
+ * Hours a sensor keeps working after its days are over: the maker's grace period (twelve for a
+ * Dexcom G7), none for a sensor that stops at once. The reservoir and the site have none.
+ */
+export const PumpSensorGraceHours = z.number().int().min(0).max(24);
+export const PUMP_SENSOR_GRACE_HOURS_DEFAULT = 12;
+
+/**
+ * One part on the countdown: the last change the pump recorded, when it is due, the interval. The
+ * sensor also carries its grace period, and `endsAt` (the due time plus the grace) when it has one:
+ * between `dueAt` and `endsAt` the sensor has expired and still works.
+ */
 export const PumpChangeView = z.strictObject({
   lastAt: timestamp.optional(),
   dueAt: timestamp.optional(),
   days: PumpChangeDays,
+  graceHours: PumpSensorGraceHours.optional(),
+  endsAt: timestamp.optional(),
 });
 export type PumpChangeView = z.infer<typeof PumpChangeView>;
 
@@ -174,19 +187,21 @@ export const PumpChangesView = z.strictObject({
 });
 export type PumpChangesView = z.infer<typeof PumpChangesView>;
 
-/** `PATCH /api/spaces/:id/pump/changes`: how many days each part lasts. */
+/** `PATCH /api/spaces/:id/pump/changes`: how many days each part lasts, and the sensor's grace. */
 export const PumpChangeDaysBody = z
   .strictObject({
     cartridgeDays: PumpChangeDays,
     cannulaDays: PumpChangeDays,
     sensorDays: PumpChangeDays,
+    sensorGraceHours: PumpSensorGraceHours,
   })
   .partial()
   .refine(
     (body) =>
       body.cartridgeDays !== undefined ||
       body.cannulaDays !== undefined ||
-      body.sensorDays !== undefined,
-    { message: "one of cartridgeDays, cannulaDays or sensorDays" },
+      body.sensorDays !== undefined ||
+      body.sensorGraceHours !== undefined,
+    { message: "one of cartridgeDays, cannulaDays, sensorDays or sensorGraceHours" },
   );
 export type PumpChangeDaysBody = z.infer<typeof PumpChangeDaysBody>;

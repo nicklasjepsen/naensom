@@ -140,6 +140,11 @@
 "changes.lasts" = "Holder";
 "changes.day" = "%ld dag";
 "changes.days" = "%ld dage";
+"changes.ends" = "Virker til %@";
+"changes.grace" = "Ekstra tid efter udløb";
+"changes.grace.none" = "Ingen";
+"changes.hour" = "%ld time";
+"changes.hours" = "%ld timer";
 "changes.fromPump" = "Tiderne kommer fra pumpen.";
 "changes.hint" = "Viser hvornår der sidst blev skiftet";
 
@@ -157,6 +162,7 @@
 "reminder.change.cartridge" = "Tid til at skifte reservoir";
 "reminder.change.cannula" = "Tid til at skifte indstik";
 "reminder.change.sensor" = "Tid til at skifte sensor";
+"reminder.change.worksUntil" = "Den virker til %@.";
 "reminder.snooze.tenMinutes" = "Påmind om 10 minutter";
 "reminder.snooze.thirtyMinutes" = "Påmind om 30 minutter";
 "reminder.snooze.twoHours" = "Påmind om 2 timer";

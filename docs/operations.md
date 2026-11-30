@@ -516,10 +516,24 @@ reservoir, the cannula fill the site, and a tubing fill is skipped. A `Site Chan
 words (careportal, other uploaders) counts as the site, and `Insulin Change` as the reservoir. A new
 sensor is `Sensor Start` (tconnectsync writes it when the pump starts or joins a CGM session, so a
 pump that re-joins a running sensor restarts the countdown) or careportal's `Sensor Change` (migration
-`0009_sensor` adds `pumpSensorAt` and `pumpSensorDays`). The
-newest of each moves `Space.pumpCartridgeAt` or `pumpCannulaAt` forward only (migration
+`0009_sensor` adds `pumpSensorAt` and `pumpSensorDays`). **The pump's own record wins**: for a part
+the pump has reported in those 14 days (a record with a `pump_event_id`), a hand-typed careportal
+record of that part is not counted, whatever its date. A "sensor change" typed into a follower app
+is dated to a round hour, or to a day it was only planned for, and would otherwise move the
+countdown by hours; a typed record counts only for a part the pump reports nothing about. The
+newest of each is stored in `Space.pumpCartridgeAt`, `pumpCannulaAt` or `pumpSensorAt` (migration
 `0008_pump_changes`, which also adds `pumpCartridgeDays` and `pumpCannulaDays`) and emits
-`pump.changes` in the glucose group. A failure reading the changes logs `pump.changes-failed` and
+`pump.changes` in the glucose group. The stored time follows the source back as well as forward, so
+a wrong record deleted in Nightscout stops counting at the next pump run; a part the source gives
+nothing for keeps its stored time.
+
+**The sensor's grace period.** A sensor can keep working some hours after its days are over: a
+Dexcom G7 gives twelve. `Space.pumpSensorGraceHours` (migration `0010_sensor_grace`, default 12,
+0–24) holds it, set under the sensor's row as "Ekstra tid efter udløb" ("Ingen" or "12 timer";
+`sensorGraceHours` on the same `PATCH`). From the sensor's due time until the grace is over the row
+reads "Udløbet, stopper om 11 timer" and its detail "Virker til …"; after that, "Stoppede for 2
+timer siden". With no grace period the sensor reads like the other parts ("Skulle skiftes for …").
+Set it to "Ingen" for a sensor that stops at once (a Dexcom G6, a Libre). A failure reading the changes logs `pump.changes-failed` and
 leaves the bolus run and the connection status alone. When the card says "Intet skift fra pumpen
 endnu", check that tconnectsync runs with `PUMP_EVENTS` and that the site holds `Site Change`
 treatments.

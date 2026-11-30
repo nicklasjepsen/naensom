@@ -268,9 +268,7 @@ async function storeChanges(
       return parsed.success && Date.parse(parsed.data.ts) <= latest ? [parsed.data] : [];
     });
     if (changes.length === 0) return [];
-    return await deps.write((tx, emit) =>
-      writePumpChanges(tx, emit, { spaceId, changes, now: started }),
-    );
+    return await deps.write((tx, emit) => writePumpChanges(tx, emit, { spaceId, changes }));
   } catch (error) {
     deps.log.warn("pump.changes-failed", { spaceId, code: codeOf(error) });
     return [];

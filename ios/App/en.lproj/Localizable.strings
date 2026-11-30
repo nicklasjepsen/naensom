@@ -140,6 +140,11 @@
 "changes.lasts" = "Lasts";
 "changes.day" = "%ld day";
 "changes.days" = "%ld days";
+"changes.ends" = "Works until %@";
+"changes.grace" = "Extra time after it expires";
+"changes.grace.none" = "None";
+"changes.hour" = "%ld hour";
+"changes.hours" = "%ld hours";
 "changes.fromPump" = "The times come from the pump.";
 "changes.hint" = "Shows when it was last changed";
 
@@ -157,6 +162,7 @@
 "reminder.change.cartridge" = "Time to change the reservoir";
 "reminder.change.cannula" = "Time to change the site";
 "reminder.change.sensor" = "Time to change the sensor";
+"reminder.change.worksUntil" = "It works until %@.";
 "reminder.snooze.tenMinutes" = "Remind in 10 minutes";
 "reminder.snooze.thirtyMinutes" = "Remind in 30 minutes";
 "reminder.snooze.twoHours" = "Remind in 2 hours";

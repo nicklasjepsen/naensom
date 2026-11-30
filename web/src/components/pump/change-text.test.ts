@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { changeTime, countdownTo, relativeText } from "./change-text";
+import { changeTime, countdownTo, isPastDue, relativeText } from "./change-text";
 
 const NOW = new Date("2026-11-14T12:00:00.000Z");
 const at = (hours: number) => new Date(NOW.getTime() + hours * 3_600_000).toISOString();
@@ -29,7 +29,50 @@ describe("countdownTo", () => {
   });
 });
 
+describe("countdownTo with a grace period", () => {
+  it("counts to the due time as usual before it", () => {
+    expect(countdownTo(at(30), NOW, at(42))).toEqual({ kind: "due", value: 1, unit: "day" });
+    expect(countdownTo(at(0.5), NOW, at(12.5))).toEqual({ kind: "due", value: 30, unit: "minute" });
+  });
+
+  it("is in its grace from the due time, counted to when it stops", () => {
+    expect(countdownTo(at(0), NOW, at(12))).toEqual({ kind: "grace", value: 12, unit: "hour" });
+    expect(countdownTo(at(-0.5), NOW, at(11.5))).toEqual({
+      kind: "grace",
+      value: 12,
+      unit: "hour",
+    });
+    expect(countdownTo(at(-11.5), NOW, at(0.5))).toEqual({
+      kind: "grace",
+      value: 30,
+      unit: "minute",
+    });
+  });
+
+  it("is now when the grace ends, and stopped after it", () => {
+    expect(countdownTo(at(-12), NOW, at(0))).toEqual({ kind: "now" });
+    expect(countdownTo(at(-14), NOW, at(-2))).toEqual({ kind: "stopped", value: 2, unit: "hour" });
+    expect(countdownTo(at(-60), NOW, at(-48))).toEqual({ kind: "stopped", value: 2, unit: "day" });
+  });
+
+  it("says which rows are past due", () => {
+    expect(isPastDue(countdownTo(at(5), NOW))).toBe(false);
+    expect(isPastDue(countdownTo(undefined, NOW))).toBe(false);
+    expect(isPastDue(countdownTo(at(-3), NOW))).toBe(true);
+    expect(isPastDue(countdownTo(at(-3), NOW, at(9)))).toBe(true);
+    expect(isPastDue(countdownTo(at(-14), NOW, at(-2)))).toBe(true);
+  });
+});
+
 describe("relativeText", () => {
+  it("counts a grace ahead and a stop back", () => {
+    expect(relativeText({ kind: "grace", value: 11, unit: "hour" }, "da")).toBe("om 11 timer");
+    expect(relativeText({ kind: "grace", value: 11, unit: "hour" }, "en")).toBe("in 11 hours");
+    expect(relativeText({ kind: "stopped", value: 2, unit: "hour" }, "da")).toBe(
+      "for 2 timer siden",
+    );
+  });
+
   it("reads like a person says it, in both languages", () => {
     expect(relativeText({ kind: "due", value: 1, unit: "day" }, "en")).toBe("in 1 day");
     expect(relativeText({ kind: "due", value: 1, unit: "day" }, "da")).toBe("om 1 dag");

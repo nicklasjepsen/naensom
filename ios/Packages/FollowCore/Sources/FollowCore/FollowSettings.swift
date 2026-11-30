@@ -15,6 +15,8 @@ public struct FollowSettings: Codable, Equatable, Sendable {
     public var cartridgeDays: Int
     public var cannulaDays: Int
     public var sensorDays: Int
+    /// The hours the sensor keeps working after its days are over (a Dexcom G7: twelve); 0 for none.
+    public var sensorGraceHours: Int
     /// A notification when a part is due. Off until the user turns it on and allows notifications.
     public var changeRemindersOn: Bool
 
@@ -23,7 +25,8 @@ public struct FollowSettings: Codable, Equatable, Sendable {
     public init(
         unit: GlucoseUnit, liveActivityOn: Bool, alertsOn: Bool, curveWindow: CurveWindow,
         cartridgeDays: Int = PumpCountdown.defaultDays, cannulaDays: Int = PumpCountdown.defaultDays,
-        sensorDays: Int = PumpCountdown.defaultSensorDays, changeRemindersOn: Bool = false
+        sensorDays: Int = PumpCountdown.defaultSensorDays, changeRemindersOn: Bool = false,
+        sensorGraceHours: Int = PumpCountdown.defaultSensorGraceHours
     ) {
         self.unit = unit
         self.liveActivityOn = liveActivityOn
@@ -32,7 +35,27 @@ public struct FollowSettings: Codable, Equatable, Sendable {
         self.cartridgeDays = Self.clampDays(cartridgeDays)
         self.cannulaDays = Self.clampDays(cannulaDays)
         self.sensorDays = Self.clampDays(sensorDays)
+        self.sensorGraceHours = Self.clampGrace(sensorGraceHours)
         self.changeRemindersOn = changeRemindersOn
+    }
+
+    /// The grace period of one part: the sensor's, and none for the reservoir and the site.
+    public func graceHours(for part: PumpPart) -> Int {
+        part == .sensor ? sensorGraceHours : 0
+    }
+
+    /// When a part is due and, with a grace period, when it stops working.
+    public func times(for part: PumpPart, lastAt: Date?) -> (dueAt: Date?, endsAt: Date?) {
+        let dueAt = PumpCountdown.dueAt(lastAt: lastAt, days: days(for: part))
+        return (dueAt, PumpCountdown.endsAt(dueAt: dueAt, graceHours: graceHours(for: part)))
+    }
+
+    public mutating func setSensorGraceHours(_ hours: Int) {
+        sensorGraceHours = Self.clampGrace(hours)
+    }
+
+    static func clampGrace(_ hours: Int) -> Int {
+        min(max(hours, PumpCountdown.graceRange.lowerBound), PumpCountdown.graceRange.upperBound)
     }
 
     /// The interval for one part.
@@ -58,7 +81,7 @@ public struct FollowSettings: Codable, Equatable, Sendable {
 
     /// A copy saved by an earlier build may still hold `autoStartLiveActivity`; it is ignored.
     private enum CodingKeys: String, CodingKey {
-        case unit, liveActivityOn, alertsOn, curveWindow, cartridgeDays, cannulaDays, sensorDays, changeRemindersOn
+        case unit, liveActivityOn, alertsOn, curveWindow, cartridgeDays, cannulaDays, sensorDays, sensorGraceHours, changeRemindersOn
     }
 
     public init(from decoder: Decoder) throws {
@@ -71,6 +94,7 @@ public struct FollowSettings: Codable, Equatable, Sendable {
         cartridgeDays = Self.clampDays((try? container.decodeIfPresent(Int.self, forKey: .cartridgeDays)) ?? fallback.cartridgeDays)
         cannulaDays = Self.clampDays((try? container.decodeIfPresent(Int.self, forKey: .cannulaDays)) ?? fallback.cannulaDays)
         sensorDays = Self.clampDays((try? container.decodeIfPresent(Int.self, forKey: .sensorDays)) ?? fallback.sensorDays)
+        sensorGraceHours = Self.clampGrace((try? container.decodeIfPresent(Int.self, forKey: .sensorGraceHours)) ?? fallback.sensorGraceHours)
         changeRemindersOn = (try? container.decodeIfPresent(Bool.self, forKey: .changeRemindersOn)) ?? fallback.changeRemindersOn
     }
 

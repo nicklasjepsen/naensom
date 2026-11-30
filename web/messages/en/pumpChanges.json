@@ -6,12 +6,17 @@
   "due": "Change {when}",
   "overdue": "Was due {when}",
   "dueNow": "Change now",
+  "grace": "Expired, stops {when}",
+  "stopped": "Stopped {when}",
   "unknown": "No change from the pump yet",
   "last": "Last changed {time}",
   "next": "Next due {time}",
+  "ends": "Works until {time}",
   "noneYet": "The pump has not sent a change yet.",
   "lasts": "Lasts",
   "days": "{days, plural, one {# day} other {# days}}",
+  "graceLasts": "Extra time after it expires",
+  "graceHours": "{hours, plural, =0 {None} one {# hour} other {# hours}}",
   "saveFailed": "That was not saved. Please try again.",
   "fromPump": "The times come from the pump."
 }

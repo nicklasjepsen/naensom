@@ -6,12 +6,17 @@
   "due": "Skiftes {when}",
   "overdue": "Skulle skiftes {when}",
   "dueNow": "Skiftes nu",
+  "grace": "Udløbet, stopper {when}",
+  "stopped": "Stoppede {when}",
   "unknown": "Intet skift fra pumpen endnu",
   "last": "Sidst skiftet {time}",
   "next": "Næste gang {time}",
+  "ends": "Virker til {time}",
   "noneYet": "Pumpen har ikke sendt et skift endnu.",
   "lasts": "Holder",
   "days": "{days, plural, one {# dag} other {# dage}}",
+  "graceLasts": "Ekstra tid efter udløb",
+  "graceHours": "{hours, plural, =0 {Ingen} one {# time} other {# timer}}",
   "saveFailed": "Det blev ikke gemt. Prøv igen.",
   "fromPump": "Tiderne kommer fra pumpen."
 }

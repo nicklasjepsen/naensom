@@ -12,7 +12,7 @@ import { diffLinks, matchBoluses } from "../../src/pump/match";
 import { runPumpCycle, type PumpSpaceOutcome } from "../../src/pump/poll-cycle";
 import type { PumpDb } from "../../src/pump/store";
 import type { PumpSource } from "../../src/pump/types";
-import type { PumpBolus } from "../../src/schemas/pump";
+import type { PumpBolus, PumpChange } from "../../src/schemas/pump";
 import { createEmptyDatabase, migrate, type ScratchDatabase } from "./database";
 
 const MINUTE = 60_000;
@@ -105,10 +105,7 @@ function wrapped(hooks: {
     $transaction: (work: (tx: never) => Promise<unknown>, opts: Record<string, unknown>) => {
       options.push(opts);
       hooks.beforeWork?.(options.length);
-      return db.$transaction(
-        (tx) => work((hooks.tx ? hooks.tx(tx) : tx) as never),
-        opts,
-      );
+      return db.$transaction((tx) => work((hooks.tx ? hooks.tx(tx) : tx) as never), opts);
     },
   } as unknown as PumpDb;
   return { database, options };
@@ -331,5 +328,62 @@ describe("the pump cycle on SQL Server", () => {
     expect(outcome).toMatchObject({ outcome: "ok", stored: 1 });
     expect(options).toHaveLength(2);
     expect(await db.pumpBolus.count({ where: { spaceId } })).toBe(1);
+  });
+
+  it("keeps the stored change time on the source's newest, back as well as forward", async () => {
+    const DAY = 24 * HOUR;
+    const spaceId = await pumpSpace();
+    const run = async (changes: PumpChange[]) => {
+      const source: PumpSource = {
+        fetchBolusesSince: () => Promise.resolve([]),
+        fetchChangesSince: () => Promise.resolve(changes),
+        probe: () => Promise.resolve("ok"),
+      };
+      const [outcome] = await runPumpCycle(
+        {
+          db,
+          sources: () => source,
+          sink: new MemoryEventSink(),
+          now: () => NOW,
+          log: createLogger(() => undefined),
+        },
+        { spaceId },
+      );
+      const row = await db.space.findUniqueOrThrow({ where: { id: spaceId } });
+      return { changes: outcome?.changes, sensor: row.pumpSensorAt, site: row.pumpCannulaAt };
+    };
+    const sensor = (id: string, ts: Date): PumpChange => ({
+      sourceId: id,
+      kind: "sensor",
+      ts: ts.toISOString(),
+    });
+
+    // Nothing stored yet: written. The grace period has its default.
+    expect(await run([sensor("ns:typed", ago(9 * DAY))])).toEqual({
+      changes: ["sensor"],
+      sensor: ago(9 * DAY),
+      site: null,
+    });
+    expect(
+      (await db.space.findUniqueOrThrow({ where: { id: spaceId } })).pumpSensorGraceHours,
+    ).toBe(12);
+    // The same again: nothing written, nothing emitted.
+    expect((await run([sensor("ns:typed", ago(9 * DAY))])).changes).toEqual([]);
+    // The source now counts an older record (the pump's own): the stored time moves back.
+    expect(await run([sensor("pump:1", ago(9 * DAY + 10 * HOUR))])).toEqual({
+      changes: ["sensor"],
+      sensor: ago(9 * DAY + 10 * HOUR),
+      site: null,
+    });
+    // A new sensor: forward. A part the source gave nothing for is left alone.
+    expect(
+      await run([sensor("pump:1", ago(9 * DAY + 10 * HOUR)), sensor("pump:2", ago(HOUR))]),
+    ).toEqual({
+      changes: ["sensor"],
+      sensor: ago(HOUR),
+      site: null,
+    });
+    const events = await db.event.findMany({ where: { spaceId, type: "pump.changes" } });
+    expect(events).toHaveLength(3);
   });
 });

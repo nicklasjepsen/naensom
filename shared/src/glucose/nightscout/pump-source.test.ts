@@ -603,7 +603,7 @@ describe("NightscoutPumpSource.fetchChangesSince", () => {
     ]);
   });
 
-  it("reads tconnectsync's Sensor Start, and careportal's Sensor Change, as a new sensor", async () => {
+  it("reads tconnectsync's Sensor Start as a new sensor, and never a typed Sensor Change beside it", async () => {
     const h = pump((call) => {
       const type = call.url.searchParams.get("find[eventType]");
       if (type === "Sensor Start") {
@@ -629,8 +629,64 @@ describe("NightscoutPumpSource.fetchChangesSince", () => {
     });
     const changes = await h.source.fetchChangesSince(new Date(now.getTime() - 14 * DAY));
     expect(changes).toEqual([
-      { sourceId: "ns:s9", kind: "sensor", ts: "2026-10-05T07:30:00.000Z" },
       { sourceId: "pump:700", kind: "sensor", ts: "2026-10-08T07:30:00.000Z" },
+    ]);
+  });
+
+  it("counts the pump's sensor start, not a typed change dated later the same day", async () => {
+    // The pump joined the new session in the morning; someone typed "sensor change" into a
+    // follower app for 18:00. The sensor's ten days run from the morning.
+    const h = pump((call) => {
+      const type = call.url.searchParams.get("find[eventType]");
+      if (type === "Sensor Start") {
+        return {
+          body: JSON.stringify([
+            {
+              eventType: "Sensor Start",
+              created_at: "2026-10-10T06:43:36.000Z",
+              notes: "CGM Session Joined",
+              pump_event_id: "127991",
+            },
+          ]),
+        };
+      }
+      if (type === "Sensor Change") {
+        return {
+          body: JSON.stringify([
+            { _id: "typed", eventType: "Sensor Change", created_at: "2026-10-10T17:00:00.000Z" },
+          ]),
+        };
+      }
+      if (type === "Site Change") {
+        return {
+          body: JSON.stringify([
+            { _id: "site", eventType: "Site Change", created_at: "2026-10-12T08:00:00.000Z" },
+          ]),
+        };
+      }
+      return { body: "[]" };
+    });
+    const changes = await h.source.fetchChangesSince(new Date(now.getTime() - 14 * DAY));
+    // The typed site change still counts: the pump has reported no site in the window.
+    expect(changes).toEqual([
+      { sourceId: "pump:127991", kind: "sensor", ts: "2026-10-10T06:43:36.000Z" },
+      { sourceId: "ns:site", kind: "cannula", ts: "2026-10-12T08:00:00.000Z" },
+    ]);
+  });
+
+  it("reads a typed Sensor Change as a new sensor when the pump has reported none", async () => {
+    const h = pump((call) =>
+      call.url.searchParams.get("find[eventType]") === "Sensor Change"
+        ? {
+            body: JSON.stringify([
+              { _id: "s9", eventType: "Sensor Change", created_at: "2026-10-05T07:30:00Z" },
+            ]),
+          }
+        : { body: "[]" },
+    );
+    const changes = await h.source.fetchChangesSince(new Date(now.getTime() - 14 * DAY));
+    expect(changes).toEqual([
+      { sourceId: "ns:s9", kind: "sensor", ts: "2026-10-05T07:30:00.000Z" },
     ]);
   });
 

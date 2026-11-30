@@ -130,7 +130,10 @@ export class NightscoutPumpSource implements PumpSource {
    * Reservoir and infusion-set fills at or after `since`, oldest first, one per record: the newest
    * `CHANGE_PAGE_COUNT` of each change type. Only the newest of each part is ever used, so one page
    * is enough; a record that cannot be read, a tubing fill, and one dated more than ten minutes
-   * ahead of now (it did not happen yet) are skipped.
+   * ahead of now (it did not happen yet) are skipped. The pump's own record wins: for a part the
+   * pump has reported in the window (a record with a `pump_event_id`), a hand-typed careportal
+   * record of that part is not counted, whatever its date. A typed sensor change can be dated to
+   * a round hour, or to a day it was only planned for, and would otherwise move the countdown.
    */
   async fetchChangesSince(since: Date): Promise<PumpChange[]> {
     const byId = new Map<string, PumpChange>();
@@ -148,7 +151,11 @@ export class NightscoutPumpSource implements PumpSource {
         if (!byId.has(change.sourceId)) byId.set(change.sourceId, change);
       }
     }
-    return [...byId.values()].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
+    const all = [...byId.values()];
+    const fromPump = new Set(all.filter(isFromPump).map((change) => change.kind));
+    return all
+      .filter((change) => isFromPump(change) || !fromPump.has(change.kind))
+      .sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
   }
 
   /** "ok" means the site answered `verifyauth` with read access (see `NightscoutSource.probe`). */
@@ -202,6 +209,13 @@ export class NightscoutPumpSource implements PumpSource {
   }
 }
 
+/** The id prefix of a change the pump itself recorded; a careportal record gets `ns:`. */
+const PUMP_CHANGE_PREFIX = "pump:";
+
+function isFromPump(change: PumpChange): boolean {
+  return change.sourceId.startsWith(PUMP_CHANGE_PREFIX);
+}
+
 /** A change record of the type asked for, or undefined: another type, unreadable, a tubing fill. */
 function toChange(row: unknown, eventType: string): PumpChange | undefined {
   const entry = ChangeEntry.safeParse(row);
@@ -213,7 +227,7 @@ function toChange(row: unknown, eventType: string): PumpChange | undefined {
   const parsed = PumpChange.safeParse({
     // tconnectsync's pump_event_id is a sequence number per pump; prefixed, so a careportal `_id`
     // can never collide with it.
-    sourceId: `${entry.data.pump_event_id == null ? "ns" : "pump"}:${String(id)}`,
+    sourceId: `${entry.data.pump_event_id == null ? "ns:" : PUMP_CHANGE_PREFIX}${String(id)}`,
     kind,
     ts: new Date(Date.parse(entry.data.created_at)).toISOString(),
   });

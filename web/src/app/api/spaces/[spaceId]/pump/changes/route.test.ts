@@ -61,6 +61,7 @@ beforeEach(() => {
       pumpCannulaDays: 3,
       pumpSensorAt: new Date("2026-10-10T08:00:00.000Z"),
       pumpSensorDays: 10,
+      pumpSensorGraceHours: 12,
     });
   }
   const recorder = recordingSink();
@@ -108,6 +109,8 @@ describe("GET /api/spaces/:id/pump/changes", () => {
           lastAt: "2026-10-10T08:00:00.000Z",
           dueAt: "2026-10-20T08:00:00.000Z",
           days: 10,
+          graceHours: 12,
+          endsAt: "2026-10-20T20:00:00.000Z",
         },
         configured: true,
       });
@@ -117,7 +120,18 @@ describe("GET /api/spaces/:id/pump/changes", () => {
   it("reads a stored change dated ahead of now as no change yet", async () => {
     Object.assign(space(), { pumpSensorAt: new Date(T0.getTime() + 6 * 86_400_000) });
     const body = (await (await get("owner")).json()) as { sensor: unknown };
-    expect(body.sensor).toEqual({ days: 10 });
+    expect(body.sensor).toEqual({ days: 10, graceHours: 12 });
+  });
+
+  it("gives a sensor without a grace period no time it works until", async () => {
+    Object.assign(space(), { pumpSensorGraceHours: 0 });
+    const body = (await (await get("owner")).json()) as { sensor: unknown };
+    expect(body.sensor).toEqual({
+      lastAt: "2026-10-10T08:00:00.000Z",
+      dueAt: "2026-10-20T08:00:00.000Z",
+      days: 10,
+      graceHours: 0,
+    });
   });
 
   it("says when no pump record is set up", async () => {
@@ -155,6 +169,26 @@ describe("PATCH /api/spaces/:id/pump/changes", () => {
     expect(events.map((e) => [e.type, e.payload])).toEqual([
       ["pump.changes", { kinds: ["sensor"] }],
     ]);
+  });
+
+  it("sets the sensor's grace period and emits one pump.changes for the sensor", async () => {
+    const response = await patch("carer", { sensorGraceHours: 0, sensorDays: 14 });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { sensor: { graceHours: number; endsAt?: string } };
+    expect(body.sensor.graceHours).toBe(0);
+    expect(body.sensor.endsAt).toBeUndefined();
+    expect(space()).toMatchObject({ pumpSensorGraceHours: 0, pumpSensorDays: 14 });
+    expect(events.map((e) => [e.type, e.payload])).toEqual([
+      ["pump.changes", { kinds: ["sensor"] }],
+    ]);
+  });
+
+  it("refuses a grace period outside 0 to 24 hours", async () => {
+    expect((await patch("owner", { sensorGraceHours: -1 })).status).toBe(400);
+    expect((await patch("owner", { sensorGraceHours: 25 })).status).toBe(400);
+    expect((await patch("owner", { sensorGraceHours: 1.5 })).status).toBe(400);
+    expect((await patch("owner", { sensorGraceHours: 12 })).status).toBe(200);
+    expect(events).toEqual([]);
   });
 
   it("writes and emits nothing when the days are what they were", async () => {

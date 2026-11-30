@@ -106,7 +106,12 @@ function matches(row: Record<string, unknown>, where: Where, state: State): bool
     if (c.lte !== undefined && (time === undefined || time > c.lte.getTime())) return false;
     if (c.lt !== undefined && (time === undefined || time >= c.lt.getTime())) return false;
     if (c.gt !== undefined && (time === undefined || time <= c.gt.getTime())) return false;
-    if ("not" in c && value === c.not) return false;
+    if ("not" in c) {
+      if (c.not instanceof Date) {
+        // SQL's `<>`: a null column never satisfies it.
+        if (time === undefined || time === c.not.getTime()) return false;
+      } else if (value === c.not) return false;
+    }
     return true;
   });
 }
@@ -883,12 +888,34 @@ describe("runPumpCycle: reservoir and site changes", () => {
     });
     const source = new ChangingPumpSource(
       [],
-      [change("pump:3", "cartridge", ago(DAY)), change("pump:4", "cannula", ago(2 * DAY))],
+      [
+        change("pump:3", "cartridge", ago(DAY)),
+        change("pump:4", "cannula", ago(2 * DAY)),
+        change("pump:5", "cannula", ago(DAY)),
+      ],
     );
     const outcomes = await harness(db, { s1: source }).run();
     expect(outcomes[0]?.changes).toEqual([]);
     expect(db.state.spaces[0]?.pumpCannulaAt).toEqual(ago(DAY));
     expect(eventTypes(db)).not.toContain("pump.changes");
+  });
+
+  it("moves a stored time back when the source's newest is older: the stored one no longer counts", async () => {
+    // A typed sensor change was stored; the source now counts the pump's own start, ten hours earlier.
+    const db = fakeDb({
+      spaces: [pumpSpace({ pumpSensorAt: ago(9 * DAY), pumpCannulaAt: ago(DAY) })],
+    });
+    const source = new ChangingPumpSource(
+      [],
+      [change("pump:9", "sensor", ago(9 * DAY + 10 * HOUR))],
+    );
+    const outcomes = await harness(db, { s1: source }).run();
+    expect(db.state.spaces[0]?.pumpSensorAt).toEqual(ago(9 * DAY + 10 * HOUR));
+    // The source gave no site in its window: the stored one stays.
+    expect(db.state.spaces[0]?.pumpCannulaAt).toEqual(ago(DAY));
+    expect(outcomes[0]?.changes).toEqual(["sensor"]);
+    const events = db.state.events.filter((e) => e.type === "pump.changes");
+    expect(events.map((e) => e.payload)).toEqual([{ kinds: ["sensor"] }]);
   });
 
   it("keeps the bolus cycle ok and the status connected when the changes cannot be read", async () => {

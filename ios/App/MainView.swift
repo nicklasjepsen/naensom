@@ -213,7 +213,9 @@ private struct LiveActivityBanner: View {
 /// Tapping a part shows when the pump recorded the last change, when the next is due, and how many
 /// days it lasts. Shown only once the site has sent a change; past due reads in the plain text
 /// colour with a clock symbol, a reminder and not an alarm. With the change reminders on, a part
-/// that is due can be put off from here too ("Påmind mig igen"), like on its notification.
+/// that is due can be put off from here too ("Påmind mig igen"), like on its notification. The
+/// sensor has a grace period ("Ekstra tid efter udløb"): from its due time until that is over it
+/// reads "Udløbet, stopper om 11 timer", and its detail says how long it works.
 private struct PumpChangesSection: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var follow: FollowModel
@@ -245,8 +247,10 @@ private struct PumpChangesSection: View {
     @ViewBuilder
     private func row(_ part: PumpPart, lastAt: Date?, now: Date) -> some View {
         let days = follow.settings.days(for: part)
-        let dueAt = PumpCountdown.dueAt(lastAt: lastAt, days: days)
-        let countdown = PumpCountdown.to(dueAt, now: now)
+        let times = follow.settings.times(for: part, lastAt: lastAt)
+        let dueAt = times.dueAt
+        let endsAt = times.endsAt
+        let countdown = PumpCountdown.to(dueAt, now: now, endsAt: endsAt)
         let expanded = open == part
         VStack(alignment: .leading, spacing: 6) {
             Button {
@@ -281,6 +285,9 @@ private struct PumpChangesSection: View {
                     if let dueAt {
                         Text(L("changes.next", Self.time(dueAt)))
                     }
+                    if let endsAt {
+                        Text(L("changes.ends", Self.time(endsAt)))
+                    }
                     // A menu picker outside a Form shows only its value, so the label is its own text.
                     HStack(spacing: 6) {
                         Text(L("changes.lasts"))
@@ -291,6 +298,20 @@ private struct PumpChangesSection: View {
                         }
                         .pickerStyle(.menu)
                         .labelsHidden()
+                    }
+                    if part == .sensor {
+                        let grace = follow.settings.sensorGraceHours
+                        HStack(spacing: 6) {
+                            Text(L("changes.grace"))
+                            Picker(L("changes.grace"), selection: Binding(get: { grace }, set: { app.setSensorGraceHours($0) })) {
+                                // A value another build stored is offered beside the two choices.
+                                ForEach(Array(Set(PumpCountdown.graceChoices + [grace])).sorted(), id: \.self) { n in
+                                    Text(n == 0 ? L("changes.grace.none") : (n == 1 ? L("changes.hour", n) : L("changes.hours", n))).tag(n)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .labelsHidden()
+                        }
                     }
                     if follow.settings.changeRemindersOn, follow.source?.isDemo == false, countdown.isPastDue {
                         if let snooze = reminders.snoozes[part], snooze.holds(for: lastAt, now: now) {

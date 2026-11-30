@@ -207,6 +207,12 @@ final class AppModel: ObservableObject {
         syncChangeReminders()
     }
 
+    /// The hours the sensor keeps working after its days are over; the reminder's words follow.
+    func setSensorGraceHours(_ hours: Int) {
+        follow.update { $0.setSensorGraceHours(hours) }
+        syncChangeReminders()
+    }
+
     func setCurveWindow(_ window: CurveWindow) {
         follow.update { $0.curveWindow = window }
     }
@@ -258,7 +264,7 @@ final class AppModel: ObservableObject {
     /// "Remind me again" in the app, for a part that is due.
     func snoozeChange(_ part: PumpPart, for choice: ChangeSnoozeChoice) {
         guard let lastAt = follow.pumpChanges?[part] else { return }
-        changeReminders.snooze(part, lastAt: lastAt, for: choice)
+        changeReminders.snooze(part, lastAt: lastAt, for: choice, settings: follow.settings)
     }
 
     /// A tapped action on a notification, with the app in the background: the snooze is kept and
@@ -268,7 +274,7 @@ final class AppModel: ObservableObject {
     /// newer change than the one the notification was about, and that one's due time then stands.
     func changeReminderAction(_ action: String, part: String?, lastAt: Double?) async {
         guard follow.settings.changeRemindersOn, follow.source != nil else { return }
-        guard changeReminders.handle(action: action, part: part, lastAt: lastAt) else { return }
+        guard changeReminders.handle(action: action, part: part, lastAt: lastAt, settings: follow.settings) else { return }
         await follow.refreshPumpChanges()
         syncChangeReminders()
     }

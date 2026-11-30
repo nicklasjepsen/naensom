@@ -41,16 +41,21 @@ public struct ChangeReminder: Equatable, Sendable {
     /// The change it is about; the notification says when that was.
     public var lastAt: Date
     public var fireAt: Date
+    /// For a part in its grace period when the reminder fires (an expired sensor that still
+    /// works): when it stops. The notification then says so. Nil otherwise.
+    public var worksUntil: Date?
 
-    public init(part: PumpPart, lastAt: Date, fireAt: Date) {
+    public init(part: PumpPart, lastAt: Date, fireAt: Date, worksUntil: Date? = nil) {
         self.part = part
         self.lastAt = lastAt
         self.fireAt = fireAt
+        self.worksUntil = worksUntil
     }
 }
 
 /// The change reminders: one notification when a part is due (its last change plus the days it
-/// lasts), and again when a snooze the user chose is over. The phone schedules them itself from
+/// lasts; a sensor with a grace period is reminded about then too, and told how long it still
+/// works), and again when a snooze the user chose is over. The phone schedules them itself from
 /// the changes it has read; nothing is sent to the relay. A reminder, not an alarm: it says a
 /// change is due and nothing about amounts.
 public enum ChangeReminders {
@@ -69,8 +74,18 @@ public enum ChangeReminders {
             let snoozedUntil = snoozes[part].flatMap { $0.holds(for: lastAt, now: now) ? $0.until : nil }
             let moments = [dueAt > now ? dueAt : nil, snoozedUntil].compactMap { $0 }
             guard let fireAt = moments.max() else { return nil }
-            return ChangeReminder(part: part, lastAt: lastAt, fireAt: fireAt)
+            return ChangeReminder(
+                part: part, lastAt: lastAt, fireAt: fireAt,
+                worksUntil: worksUntil(part, lastAt: lastAt, settings: settings, at: fireAt)
+            )
         }
+    }
+
+    /// When a part reminded about at `at` stops working, if it is in its grace period then: the
+    /// reminder for a sensor comes when its days are over, and it works some hours more.
+    public static func worksUntil(_ part: PumpPart, lastAt: Date, settings: FollowSettings, at: Date) -> Date? {
+        guard let endsAt = settings.times(for: part, lastAt: lastAt).endsAt, endsAt > at else { return nil }
+        return endsAt
     }
 
     /// The parts whose delivered reminder still says something true: reminders are on, the part is

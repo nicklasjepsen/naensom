@@ -78,6 +78,36 @@ final class PumpChangesTests: XCTestCase {
         XCTAssertEqual(changes.sensorAt, ISO8601DateFormatter().date(from: "2026-11-08T07:30:00Z"))
     }
 
+    /// The pump joined the new session in the morning; a "sensor change" was typed into a follower
+    /// app for 18:00 the same day. The sensor's days run from the pump's own record.
+    func testThePumpsOwnSensorStartWinsOverATypedChangeDatedLater() async throws {
+        let transport = ChangesTransport(bodies: [
+            "Sensor Start": #"[{"eventType":"Sensor Start","created_at":"2026-11-10T06:43:36.000Z","notes":"CGM Session Joined","pump_event_id":"127991"}]"#,
+            "Sensor Change": #"[{"eventType":"Sensor Change","created_at":"2026-11-10T17:00:00.000Z","enteredBy":"follower"}]"#,
+            "Site Change": #"[{"eventType":"Site Change","created_at":"2026-11-13T08:00:00Z"}]"#,
+        ])
+        let changes = try await NightscoutClient(transport: transport).pumpChanges(site: "ns.example.org", token: "t", now: now)
+        let withFraction = ISO8601DateFormatter()
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        XCTAssertEqual(changes.sensorAt, withFraction.date(from: "2026-11-10T06:43:36.000Z"))
+        // The typed site change still counts: the pump has reported no site.
+        XCTAssertEqual(changes.cannulaAt, ISO8601DateFormatter().date(from: "2026-11-13T08:00:00Z"))
+    }
+
+    func testATypedSensorChangeCountsWhenThePumpHasReportedNone() async throws {
+        let transport = ChangesTransport(bodies: [
+            "Sensor Change": #"[{"eventType":"Sensor Change","created_at":"2026-11-05T07:30:00Z"}]"#,
+        ])
+        let changes = try await NightscoutClient(transport: transport).pumpChanges(site: "ns.example.org", token: "t", now: now)
+        XCTAssertEqual(changes.sensorAt, ISO8601DateFormatter().date(from: "2026-11-05T07:30:00Z"))
+    }
+
+    func testAPumpEventNumberAsTextOrNumberMarksThePumpsOwnRecord() throws {
+        let body = #"[{"eventType":"Sensor Start","created_at":"2026-11-10T06:00:00Z","pump_event_id":700},{"eventType":"Sensor Start","created_at":"2026-11-09T06:00:00Z","pump_event_id":"699"},{"eventType":"Sensor Start","created_at":"2026-11-08T06:00:00Z","pump_event_id":null},{"eventType":"Sensor Start","created_at":"2026-11-07T06:00:00Z"}]"#
+        let records = try NightscoutClient.parseChanges(Data(body.utf8), eventType: "Sensor Start", now: now)
+        XCTAssertEqual(records.map(\.fromPump), [true, true, false, false])
+    }
+
     func testSkipsAChangeDatedAheadOfNow() async throws {
         let transport = ChangesTransport(bodies: [
             "Sensor Start": #"[{"eventType":"Sensor Start","created_at":"2026-11-20T17:00:00.000Z"},{"eventType":"Sensor Start","created_at":"2026-11-10T17:00:00.000Z"}]"#,
@@ -106,6 +136,45 @@ final class PumpChangesTests: XCTestCase {
         XCTAssertEqual(PumpCountdown.to(at(0.5), now: now), .due(30, .minute))
         XCTAssertEqual(PumpCountdown.to(at(0.01), now: now), .now)
         XCTAssertEqual(PumpCountdown.to(at(-3), now: now), .overdue(3, .hour))
+    }
+
+    func testASensorInItsGracePeriodCountsToWhenItStops() {
+        let at = { (hours: Double) in self.now.addingTimeInterval(hours * 3600) }
+        // Before its days are over: the usual countdown.
+        XCTAssertEqual(PumpCountdown.to(at(30), now: now, endsAt: at(42)), .due(1, .day))
+        XCTAssertEqual(PumpCountdown.to(at(0.5), now: now, endsAt: at(12.5)), .due(30, .minute))
+        // From the due time: expired and still working, counted to the end of the grace.
+        XCTAssertEqual(PumpCountdown.to(at(0), now: now, endsAt: at(12)), .grace(12, .hour))
+        XCTAssertEqual(PumpCountdown.to(at(-1), now: now, endsAt: at(11)), .grace(11, .hour))
+        XCTAssertEqual(PumpCountdown.to(at(-11.5), now: now, endsAt: at(0.5)), .grace(30, .minute))
+        // The grace is over.
+        XCTAssertEqual(PumpCountdown.to(at(-12), now: now, endsAt: at(0)), .now)
+        XCTAssertEqual(PumpCountdown.to(at(-14), now: now, endsAt: at(-2)), .stopped(2, .hour))
+        XCTAssertTrue(PumpCountdown.grace(11, .hour).isPastDue)
+        XCTAssertTrue(PumpCountdown.stopped(2, .hour).isPastDue)
+        XCTAssertEqual(PumpCountdown.grace(11, .hour).text(in: .da), "Udløbet, stopper om 11 timer")
+        XCTAssertEqual(PumpCountdown.grace(1, .hour).text(in: .en), "Expired, stops in 1 hour")
+        XCTAssertEqual(PumpCountdown.stopped(2, .hour).text(in: .da), "Stoppede for 2 timer siden")
+        XCTAssertEqual(PumpCountdown.stopped(2, .day).text(in: .en), "Stopped 2 days ago")
+    }
+
+    func testOnlyTheSensorHasAGracePeriodAndItCanBeTurnedOff() {
+        var settings = FollowSettings.defaults
+        XCTAssertEqual(settings.sensorGraceHours, 12)
+        XCTAssertEqual(settings.graceHours(for: .cartridge), 0)
+        XCTAssertEqual(settings.graceHours(for: .cannula), 0)
+        let sensor = settings.times(for: .sensor, lastAt: now)
+        XCTAssertEqual(sensor.dueAt, now.addingTimeInterval(10 * 86_400))
+        XCTAssertEqual(sensor.endsAt, now.addingTimeInterval(10 * 86_400 + 12 * 3600))
+        XCTAssertNil(settings.times(for: .cannula, lastAt: now).endsAt)
+        XCTAssertNil(settings.times(for: .sensor, lastAt: nil).endsAt)
+        settings.setSensorGraceHours(0)
+        XCTAssertNil(settings.times(for: .sensor, lastAt: now).endsAt)
+        XCTAssertEqual(FollowSettings.load(settings.encoded()).sensorGraceHours, 0)
+        settings.setSensorGraceHours(99)
+        XCTAssertEqual(settings.sensorGraceHours, 24)
+        // A copy saved before the grace period existed gets the default.
+        XCTAssertEqual(FollowSettings.load(Data(#"{"sensorDays":14}"#.utf8)).sensorGraceHours, 12)
     }
 
     func testCountdownWordsInBothLanguages() {

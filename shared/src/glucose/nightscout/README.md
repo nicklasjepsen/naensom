@@ -93,7 +93,10 @@ Filled" is the reservoir (`cartridge`), "Cannula Filled" the site (`cannula`), "
 skipped. Any other `Site Change` is the site and `Insulin Change` the reservoir, as Nightscout's
 careportal writes them. `Sensor Start` (tconnectsync, on a started or joined CGM session) and
 `Sensor Change` (careportal) are a new sensor. A change keeps its kind, `created_at` and an id (`pump:<pump_event_id>`, or
-`ns:<_id>` without one) and nothing else.
+`ns:<_id>` without one) and nothing else. The pump's own record wins: when the window holds a
+`pump:` record of a part, the `ns:` records of that part are left out, whatever their dates, so a
+sensor change typed into a follower app for a round hour never moves a countdown the pump is
+keeping. A typed record counts only for a part the pump has reported nothing about.
 
 **The window** is the pump cycle's: `since = max(now − 14 d, min(now − 24 h, lastPumpAt − 3 h))`.
 Tandem's upload lags by up to an hour and can arrive in a burst; a full day every cycle plus three

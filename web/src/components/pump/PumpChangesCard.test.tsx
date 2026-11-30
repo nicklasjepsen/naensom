@@ -26,8 +26,26 @@ const VIEW: PumpChangesView = {
     lastAt: "2026-11-08T10:00:00.000Z",
     dueAt: "2026-11-18T10:00:00.000Z",
     days: 10,
+    graceHours: 12,
+    endsAt: "2026-11-18T22:00:00.000Z",
   },
   configured: true,
+};
+/** The sensor as it is `hours` after its ten days were over, with the grace period given. */
+const sensorPast = (hours: number, graceHours: number): PumpChangesView => {
+  const dueAt = new Date(NOW.getTime() - hours * 3_600_000);
+  return {
+    ...VIEW,
+    sensor: {
+      lastAt: new Date(dueAt.getTime() - 10 * 86_400_000).toISOString(),
+      dueAt: dueAt.toISOString(),
+      days: 10,
+      graceHours,
+      ...(graceHours > 0
+        ? { endsAt: new Date(dueAt.getTime() + graceHours * 3_600_000).toISOString() }
+        : {}),
+    },
+  };
 };
 
 afterEach(() => {
@@ -74,6 +92,55 @@ describe("PumpChangesCard", () => {
       "ReservoirChange in 1 day",
     );
     expect(screen.getByTestId("pump-change-cannula")).toHaveTextContent("SiteWas due 3 hours ago");
+  });
+
+  it("says an expired sensor still works while its grace period runs, and when it stopped after", () => {
+    mount({ view: sensorPast(1, 12) });
+    const row = screen.getByTestId("pump-change-sensor");
+    expect(row).toHaveTextContent("SensorUdløbet, stopper om 11 timer");
+    cleanup();
+    mount({ view: sensorPast(1, 12), locale: "en" });
+    expect(screen.getByTestId("pump-change-sensor")).toHaveTextContent(
+      "SensorExpired, stops in 11 hours",
+    );
+    cleanup();
+    mount({ view: sensorPast(14, 12) });
+    expect(screen.getByTestId("pump-change-sensor")).toHaveTextContent(
+      "SensorStoppede for 2 timer siden",
+    );
+    cleanup();
+    mount({ view: sensorPast(14, 12), locale: "en" });
+    expect(screen.getByTestId("pump-change-sensor")).toHaveTextContent("SensorStopped 2 hours ago");
+  });
+
+  it("reads a sensor without a grace period as past due, like the other parts", () => {
+    mount({ view: sensorPast(1, 0) });
+    expect(screen.getByTestId("pump-change-sensor")).toHaveTextContent(
+      "SensorSkulle skiftes for 1 time siden",
+    );
+  });
+
+  it("shows how long the sensor works and lets the grace period be changed", async () => {
+    const { save } = mount();
+    fireEvent.click(within(screen.getByTestId("pump-change-sensor")).getByRole("button"));
+    expect(screen.getByText(/^Næste gang .*18\. nov.* 11:00$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Virker til .*18\. nov.* 23:00$/)).toBeInTheDocument();
+    const grace = screen.getByRole("combobox", { name: "Ekstra tid efter udløb" });
+    expect(
+      within(grace)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Ingen", "12 timer"]);
+    fireEvent.change(grace, { target: { value: "0" } });
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledWith("s1", { sensorGraceHours: 0 });
+    });
+  });
+
+  it("offers no grace period for the reservoir and the site", () => {
+    mount();
+    fireEvent.click(within(screen.getByTestId("pump-change-cannula")).getByRole("button"));
+    expect(screen.queryByText("Ekstra tid efter udløb")).toBeNull();
   });
 
   it("shows the last change time when a part is tapped, and hides it again", () => {

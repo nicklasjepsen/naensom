@@ -7,12 +7,14 @@ import { useId, useState } from "react";
 import { Card } from "@/components/ui/Card";
 import type { AppLocale } from "@/lib/i18n/routing";
 
-import { changeTime, countdownTo, relativeText } from "./change-text";
+import { changeTime, countdownTo, isPastDue, relativeText } from "./change-text";
 import { savePumpChangeDays } from "./changes-api";
 import styles from "./pump-changes.module.css";
 
 const KINDS: PumpChangeKind[] = ["cartridge", "cannula", "sensor"];
 const DAY_CHOICES = Array.from({ length: 15 }, (_, i) => i + 1);
+/** No grace, or the twelve hours a Dexcom G7 gives; a stored value outside these is offered too. */
+const GRACE_CHOICES = [0, 12];
 const DAYS_KEY = {
   cartridge: "cartridgeDays",
   cannula: "cannulaDays",
@@ -34,7 +36,8 @@ export interface PumpChangesCardProps {
  * "Skift": when the reservoir, the site and the sensor are next due, in the words a person would use
  * ("om 1 dag"). Tapping a part shows when the pump recorded the last change and how many days the
  * part lasts, which can be changed there. The times come from the pump; nothing is typed. Past due
- * reads calmly, in the muted ink: this is a reminder, not an alarm.
+ * reads calmly, in the muted ink: this is a reminder, not an alarm. A sensor with a grace period
+ * reads "Udløbet, stopper om 11 timer" from its due time until the grace is over.
  */
 export function PumpChangesCard({
   spaceId,
@@ -52,10 +55,14 @@ export function PumpChangesCard({
   const baseId = useId();
 
   async function setDays(kind: PumpChangeKind, days: number) {
+    await send({ [DAYS_KEY[kind]]: days });
+  }
+
+  async function send(body: Parameters<typeof save>[1]) {
     setBusy(true);
     setFailed(false);
     try {
-      onSaved(await save(spaceId, { [DAYS_KEY[kind]]: days }));
+      onSaved(await save(spaceId, body));
     } catch {
       setFailed(true);
     } finally {
@@ -69,15 +76,13 @@ export function PumpChangesCard({
       <ul className={styles.list}>
         {KINDS.map((kind) => {
           const part = view[kind];
-          const countdown = countdownTo(part.dueAt, now);
+          const countdown = countdownTo(part.dueAt, now, part.endsAt);
           const detailId = `${baseId}-${kind}`;
           const expanded = open === kind;
           let summary: string;
           if (countdown.kind === "unknown") summary = t("unknown");
           else if (countdown.kind === "now") summary = t("dueNow");
-          else if (countdown.kind === "due")
-            summary = t("due", { when: relativeText(countdown, locale) });
-          else summary = t("overdue", { when: relativeText(countdown, locale) });
+          else summary = t(countdown.kind, { when: relativeText(countdown, locale) });
           return (
             <li key={kind} className={styles.item} data-testid={`pump-change-${kind}`}>
               <button
@@ -90,10 +95,7 @@ export function PumpChangesCard({
                 }}
               >
                 <span className={styles.name}>{t(kind)}</span>
-                <span
-                  className={styles.when}
-                  data-overdue={countdown.kind === "overdue" || countdown.kind === "now"}
-                >
+                <span className={styles.when} data-overdue={isPastDue(countdown)}>
                   {summary}
                 </span>
               </button>
@@ -106,6 +108,9 @@ export function PumpChangesCard({
                   </p>
                   {part.dueAt && (
                     <p>{t("next", { time: changeTime(part.dueAt, timeZone, locale) })}</p>
+                  )}
+                  {part.endsAt && (
+                    <p>{t("ends", { time: changeTime(part.endsAt, timeZone, locale) })}</p>
                   )}
                   <label className={styles.days}>
                     <span>{t("lasts")}</span>
@@ -123,6 +128,26 @@ export function PumpChangesCard({
                       ))}
                     </select>
                   </label>
+                  {part.graceHours !== undefined && (
+                    <label className={styles.days}>
+                      <span>{t("graceLasts")}</span>
+                      <select
+                        value={part.graceHours}
+                        disabled={busy}
+                        onChange={(event) => {
+                          void send({ sensorGraceHours: Number(event.target.value) });
+                        }}
+                      >
+                        {[...new Set([...GRACE_CHOICES, part.graceHours])]
+                          .sort((a, b) => a - b)
+                          .map((hours) => (
+                            <option key={hours} value={hours}>
+                              {t("graceHours", { hours })}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
                   {failed && (
                     <p className={styles.failed} role="alert">
                       {t("saveFailed")}
