@@ -169,3 +169,30 @@
 "reminder.snooze.oneDay" = "Påmind om 1 dag";
 "settings.changeReminders" = "Påmindelser om skift";
 "settings.changeReminders.footer" = "En besked, når det er tid til at skifte reservoir, indstik eller sensor. Hold fingeren på beskeden for at blive påmindet igen om 10 minutter, 30 minutter, 2 timer eller 1 dag. Den følger lydløs og Fokus som alle andre beskeder.";
+
+/* The day view behind the calendar button */
+"history.title" = "Historik";
+"history.today" = "I dag";
+"history.yesterday" = "I går";
+"history.previous" = "Dagen før";
+"history.next" = "Dagen efter";
+"history.pickDay" = "Vælg en dag";
+"history.retry" = "Prøv igen";
+"history.curve" = "Blodsukker i løbet af dagen";
+"history.curve.boluses" = "De korte streger i bunden er bolusser.";
+"history.empty" = "Ingen målinger denne dag";
+"history.range.title" = "Tid i målet";
+"history.insulin.title" = "Insulin";
+"history.insulin.total" = "i alt";
+"history.insulin.bolusOnly" = "som bolus";
+"history.insulin.bolus" = "Bolus";
+"history.insulin.basal" = "Basal";
+"history.insulin.source" = "Lagt sammen af dagens registreringer.";
+"history.insulin.partial" = "Basal bygger på %@ med registreringer.";
+"history.insulin.soFar" = "Dagen er ikke slut. Registreringerne går til kl. %@.";
+"history.boluses.title" = "Bolusser";
+"history.boluses.one" = "%ld bolus";
+"history.boluses.many" = "%ld bolusser";
+"history.bolus.automatic" = "Automatisk";
+"history.bolus.extended" = "Forlænget";
+"history.bolus.carbs" = "%ld g kulhydrat";

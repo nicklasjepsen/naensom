@@ -35,7 +35,7 @@ What is still to come is on the [roadmap](#roadmap). People who are not on Azure
 
 ## What it will never do
 
-**Nænsom never calculates, suggests or takes an insulin dose.** No dose input, no calculation, no ratio or correction worked out, no "you should", and no AI model is given insulin figures or gives any. You look up carbs here and enter them in your pump or pen. Nænsom may show what your pump reports: its boluses, and in the iPhone app its battery, active insulin and insulin left. This is a deliberate clinical and legal boundary, enforced in code.
+**Nænsom never calculates, suggests or takes an insulin dose.** No dose input, no calculation, no ratio or correction worked out, no "you should", and no AI model is given insulin figures or gives any. You look up carbs here and enter them in your pump or pen. Nænsom may show what your pump reports: its boluses, and in the iPhone app its battery, active insulin, insulin left and what a day's records add up to. This is a deliberate clinical and legal boundary, enforced in code.
 
 ## Deploy your own
 

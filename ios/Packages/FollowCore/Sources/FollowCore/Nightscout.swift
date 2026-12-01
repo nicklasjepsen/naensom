@@ -49,9 +49,9 @@ public protocol HTTPTransport: Sendable {
 
 /// Reads the newest sensor readings from a Nightscout site. Read-only: every call it can make is a
 /// `GET`: `/api/v1/entries/sgv.json` (the same endpoint the desktop app and Nænsom's poller read),
-/// `/api/v1/status.json`, and `/api/v1/treatments.json` for reservoir, site and sensor changes only
-/// (`PumpChanges.swift`). The token goes in the `api-secret` header, never in the URL, so it stays
-/// out of server logs.
+/// `/api/v1/status.json`, and `/api/v1/treatments.json` for reservoir, site and sensor changes
+/// (`PumpChanges.swift`) and for one day's boluses and basal rates (`DayHistory.swift`). The token
+/// goes in the `api-secret` header, never in the URL, so it stays out of server logs.
 public struct NightscoutClient: Sendable {
     /// Paths this client requests, all `GET`; `treatmentsPath` is in `PumpChanges.swift`.
     public static let entriesPath = "/api/v1/entries/sgv.json"

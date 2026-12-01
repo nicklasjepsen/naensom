@@ -13,22 +13,35 @@ struct RangeSummaryCard: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let window = follow.settings.curveWindow
-            let summary = RangeSummary(follow.readings, window: window, thresholds: follow.thresholds, now: context.date)
-            VStack(alignment: .leading, spacing: 12) {
-                Text(L("range.title", window.hours))
-                    .font(.headline)
-                if summary.isEmpty {
-                    Text(L("main.curve.empty"))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                } else {
-                    content(summary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+            RangeSummaryPanel(
+                title: L("range.title", window.hours),
+                summary: RangeSummary(follow.readings, window: window, thresholds: follow.thresholds, now: context.date)
+            )
         }
+    }
+}
+
+/// The figures of one summary under a heading: the main screen's hours, or one day in the day view.
+struct RangeSummaryPanel: View {
+    @EnvironmentObject private var follow: FollowModel
+    let title: String
+    let summary: RangeSummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(.headline)
+            if summary.isEmpty {
+                Text(L("main.curve.empty"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                content(summary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
         .environment(\.locale, AppLanguage.locale)
     }
 

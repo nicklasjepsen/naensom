@@ -1,4 +1,3 @@
-import Charts
 import FollowCore
 import SwiftUI
 
@@ -10,6 +9,7 @@ struct MainView: View {
     @EnvironmentObject private var follow: FollowModel
     @EnvironmentObject private var live: LiveActivityController
     @State private var showSettings = false
+    @State private var showHistory = false
     /// True while a finger is moving along the curve, so the page stays put under it.
     @State private var scrubbing = false
     /// Time in target under the value, opened and closed by a tap on the value; kept between launches.
@@ -46,34 +46,42 @@ struct MainView: View {
                         .foregroundStyle(.secondary)
                 }
                 .padding()
-                // Room to scroll the last lines clear of the settings button.
-                .padding(.bottom, SettingsButton.size + 12)
+                // Room to scroll the last lines clear of the two buttons.
+                .padding(.bottom, FloatingButton.size + 12)
             }
             .scrollDisabled(scrubbing)
             // No navigation bar: it held only the settings button and pushed everything down.
             .toolbar(.hidden, for: .navigationBar)
+            // The days gone by have their own view behind the calendar button, so this screen
+            // stays about now.
             .overlay(alignment: .bottomTrailing) {
-                SettingsButton { showSettings = true }
-                    .padding(.trailing, 16)
-                    .padding(.bottom, 8)
+                HStack(spacing: 12) {
+                    FloatingButton(symbol: "calendar", label: L("history.title")) { showHistory = true }
+                    FloatingButton(symbol: "gearshape", label: L("settings.title")) { showSettings = true }
+                }
+                .padding(.trailing, 16)
+                .padding(.bottom, 8)
             }
             .refreshable { await follow.refresh() }
             .sheet(isPresented: $showSettings) { SettingsView() }
+            .sheet(isPresented: $showHistory) { DayHistoryView() }
         }
         .task(id: follow.sourceKey) { await follow.refreshWhileVisible() }
     }
 }
 
-/// Settings, as a round button floating over the bottom corner of the screen, where a thumb
-/// reaches it and it takes no room from the content. Glass where the system has it (iOS 26),
-/// otherwise the system's thin material.
-private struct SettingsButton: View {
+/// History and settings, as round buttons floating over the bottom corner of the screen, where a
+/// thumb reaches them and they take no room from the content. Glass where the system has it
+/// (iOS 26), otherwise the system's thin material.
+private struct FloatingButton: View {
     static let size: CGFloat = 52
+    let symbol: String
+    let label: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "gearshape")
+            Image(systemName: symbol)
                 .font(.system(size: 21, weight: .medium))
                 .foregroundStyle(Color.primary)
                 .frame(width: Self.size, height: Self.size)
@@ -81,7 +89,7 @@ private struct SettingsButton: View {
         }
         .buttonStyle(.plain)
         .modifier(FloatingSurface())
-        .accessibilityLabel(L("settings.title"))
+        .accessibilityLabel(label)
     }
 }
 
@@ -358,215 +366,18 @@ private struct CurveSection: View {
             }
             .pickerStyle(.segmented)
             TimelineView(.periodic(from: .now, by: 60)) { context in
+                let window = follow.settings.curveWindow
                 CurveChart(
-                    points: ReadingHistory.points(follow.readings, window: follow.settings.curveWindow, now: context.date),
-                    window: follow.settings.curveWindow,
+                    points: ReadingHistory.points(follow.readings, window: window, now: context.date),
+                    start: context.date.addingTimeInterval(-window.duration),
+                    end: context.date,
+                    axisStrideHours: window.axisStrideHours,
                     thresholds: follow.thresholds,
                     unit: follow.settings.unit,
-                    now: context.date,
+                    label: L("main.curve", window.hours),
                     scrubbing: $scrubbing
                 )
             }
         }
-    }
-}
-
-/// One dot per reading, coloured by its band; the target range as a faint green band and the
-/// urgent values as faint dashed lines. The x axis is the time of day.
-///
-/// A finger anywhere on the curve picks the reading straight above or below it: sliding sideways
-/// moves from reading to reading, each with its exact value and time and a light tick from the
-/// phone, and the page does not scroll meanwhile. A slide that starts up or down scrolls the page
-/// as usual. A tap picks the nearest reading too; tapping it again, or far from any dot, hides it.
-private struct CurveChart: View {
-    let points: [Reading]
-    let window: CurveWindow
-    let thresholds: GlucoseThresholds
-    let unit: GlucoseUnit
-    let now: Date
-    @Binding var scrubbing: Bool
-    @State private var selectedAt: Date?
-    /// Whether the slide under way is along the curve (true) or a scroll of the page (false);
-    /// decided by its first movement, nil between slides.
-    @State private var slideIsAlongCurve: Bool?
-    /// True while a finger is sliding; SwiftUI resets it when the slide ends or is cancelled.
-    @GestureState private var sliding = false
-
-    /// The selected reading, while it is still on the curve.
-    private var selected: Reading? {
-        guard let selectedAt else { return nil }
-        return points.first { $0.at == selectedAt }
-    }
-
-    var body: some View {
-        let start = now.addingTimeInterval(-window.duration)
-        let domain = ReadingHistory.yDomainMgdl(points, thresholds: thresholds)
-        let low = Double(domain.lowerBound)
-        let high = Double(domain.upperBound)
-        Chart {
-            RectangleMark(
-                xStart: .value("Start", start),
-                xEnd: .value("End", now),
-                yStart: .value("Low", shown(Double(thresholds.lowMgdl))),
-                yEnd: .value("High", shown(Double(thresholds.highMgdl)))
-            )
-            .foregroundStyle(Color.green.opacity(0.1))
-            ForEach([thresholds.urgentLowMgdl, thresholds.urgentHighMgdl].filter { Double($0) > low && Double($0) < high }, id: \.self) { urgent in
-                RuleMark(y: .value("Urgent", shown(Double(urgent))))
-                    .foregroundStyle(Color.red.opacity(0.35))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-            }
-            ForEach(points, id: \.at) { reading in
-                PointMark(
-                    x: .value("Time", reading.at),
-                    y: .value("Glucose", shown(Double(reading.mgdl)))
-                )
-                .symbolSize(22)
-                .foregroundStyle(Glucose.color(reading.mgdl, thresholds: thresholds, isStale: false).color)
-            }
-            if let selected {
-                RuleMark(x: .value("Selected", selected.at))
-                    .foregroundStyle(Color.secondary.opacity(0.4))
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-                    .annotation(
-                        position: .top,
-                        spacing: 4,
-                        overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))
-                    ) {
-                        SelectedReadingLabel(reading: selected, unit: unit, thresholds: thresholds)
-                    }
-                PointMark(
-                    x: .value("Time", selected.at),
-                    y: .value("Glucose", shown(Double(selected.mgdl)))
-                )
-                .symbolSize(90)
-                .foregroundStyle(Glucose.color(selected.mgdl, thresholds: thresholds, isStale: false).color)
-            }
-        }
-        .chartOverlay { proxy in
-            GeometryReader { geometry in
-                Rectangle()
-                    .fill(.clear)
-                    .contentShape(Rectangle())
-                    .gesture(
-                        SpatialTapGesture().onEnded { tap in
-                            select(at: tap.location, proxy: proxy, geometry: geometry)
-                        }
-                    )
-                    // Beside the page's own scrolling, not in place of it: a slide that starts
-                    // up or down is left to the page.
-                    .simultaneousGesture(
-                        DragGesture(minimumDistance: 8)
-                            .updating($sliding) { _, state, _ in state = true }
-                            .onChanged { slide in
-                                if slideIsAlongCurve == nil {
-                                    let along = abs(slide.translation.width) > abs(slide.translation.height)
-                                    slideIsAlongCurve = along
-                                    if along { scrubbing = true }
-                                }
-                                if slideIsAlongCurve == true {
-                                    scrub(to: slide.location, proxy: proxy, geometry: geometry)
-                                }
-                            }
-                    )
-            }
-        }
-        .onChange(of: sliding) { _, isSliding in
-            if !isSliding {
-                slideIsAlongCurve = nil
-                scrubbing = false
-            }
-        }
-        // One light tick for each reading the finger reaches, none when the selection is cleared.
-        .sensoryFeedback(trigger: selectedAt) { _, picked in
-            picked == nil ? nil : .selection
-        }
-        .chartXScale(domain: start...now)
-        .chartYScale(domain: shown(low)...shown(high))
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: window.axisStrideHours)) { _ in
-                AxisGridLine()
-                AxisValueLabel(format: .dateTime.hour())
-            }
-        }
-        .chartYAxis {
-            AxisMarks(position: .leading)
-        }
-        .frame(height: 240)
-        .accessibilityLabel(L("main.curve", window.hours))
-        .overlay {
-            if points.isEmpty {
-                Text(L("main.curve.empty"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    /// Selects the reading nearest the tap in time, within a quarter of an hour; a second tap on
-    /// the same reading, or a tap with no reading near, clears the selection.
-    private func select(at location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) {
-        let nearest = reading(under: location, proxy: proxy, geometry: geometry)
-        selectedAt = selectedAt == nearest?.at ? nil : nearest?.at
-    }
-
-    /// While a finger slides along the curve: the reading in line with it, or none where the curve
-    /// has a gap. The height of the finger does not matter.
-    private func scrub(to location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) {
-        let nearest = reading(under: location, proxy: proxy, geometry: geometry)
-        if selectedAt != nearest?.at { selectedAt = nearest?.at }
-    }
-
-    /// The reading nearest in time to a point on the chart, within a quarter of an hour of it.
-    private func reading(under location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) -> Reading? {
-        guard let plotFrame = proxy.plotFrame else { return nil }
-        let x = location.x - geometry[plotFrame].origin.x
-        guard let time: Date = proxy.value(atX: x) else { return nil }
-        let nearest = points.min { abs($0.at.timeIntervalSince(time)) < abs($1.at.timeIntervalSince(time)) }
-        guard let nearest, abs(nearest.at.timeIntervalSince(time)) <= 15 * 60 else { return nil }
-        return nearest
-    }
-
-    /// mg/dL in the shown unit, unrounded so the band edges sit exactly.
-    private func shown(_ mgdl: Double) -> Double {
-        unit == .mmolL ? mgdl / Glucose.mgdlPerMmolL : mgdl
-    }
-}
-
-/// The exact value of a tapped reading, with the time it was read, since a value is never shown
-/// without when it is from.
-private struct SelectedReadingLabel: View {
-    let reading: Reading
-    let unit: GlucoseUnit
-    let thresholds: GlucoseThresholds
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(Glucose.format(reading.mgdl, unit: unit, locale: AppLanguage.locale))
-                    .font(.system(.title3, design: .rounded).weight(.bold))
-                    .monospacedDigit()
-                    .foregroundStyle(Glucose.color(reading.mgdl, thresholds: thresholds, isStale: false).color)
-                Text(unit.label)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            Text(reading.at, format: .dateTime.hour().minute())
-                .font(.caption)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-        }
-        .environment(\.locale, AppLanguage.locale)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        // Opaque and in the plain text colour: inside a chart annotation the mark's colour would
-        // otherwise tint the background and the secondary text, leaving green on green.
-        .foregroundStyle(Color.primary)
-        .background {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color(uiColor: .systemBackground))
-                .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
-        }
-        .accessibilityElement(children: .combine)
     }
 }

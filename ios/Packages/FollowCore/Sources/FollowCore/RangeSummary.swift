@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the readings in one curve window add up to: the time in, above and below the target range,
+/// What the readings in one curve window, or one calendar day, add up to: the time in, above and below the target range,
 /// the average, and the lowest and highest reading. Shown when the value on the main screen is
 /// tapped. Figures about the past only: nothing here says what to do.
 ///
@@ -31,17 +31,23 @@ public struct RangeSummary: Equatable, Sendable {
     public let highest: Reading?
 
     public init(_ readings: [Reading], window: CurveWindow, thresholds: GlucoseThresholds, now: Date) {
-        let points = ReadingHistory.points(readings, window: window, now: now)
+        self.init(points: ReadingHistory.points(readings, window: window, now: now), span: window.duration, end: now, thresholds: thresholds)
+    }
+
+    /// The readings of one stretch of time, oldest first: `span` is its length and `end` the
+    /// moment the last reading stands until, at most `maxHold`. A calendar day is summed this way
+    /// too (`DayHistory.swift`).
+    init(points: [Reading], span: TimeInterval, end: Date, thresholds: GlucoseThresholds) {
         var seconds: [GlucoseBand: TimeInterval] = [:]
         var weighted = 0.0
         for (index, reading) in points.enumerated() {
-            let until = index + 1 < points.count ? points[index + 1].at : now
+            let until = index + 1 < points.count ? points[index + 1].at : end
             let held = min(max(until.timeIntervalSince(reading.at), 0), Self.maxHold)
             seconds[Glucose.band(reading.mgdl, thresholds: thresholds), default: 0] += held
             weighted += Double(reading.mgdl) * held
         }
         let covered = seconds.values.reduce(0, +)
-        self.window = window.duration
+        self.window = span
         self.seconds = seconds.filter { $0.value > 0 }
         self.averageMgdl = covered > 0 ? Int((weighted / covered).rounded()) : nil
         // Only a reading that counted: one at this very moment has held no time yet.

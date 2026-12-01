@@ -96,6 +96,11 @@ public struct PumpStatus: Equatable, Sendable {
     /// The number alone, as the pump shows it: active insulin with two decimals ("1,24"), the
     /// reservoir in whole units ("115"), in the locale's decimal separator.
     public static func formatIOB(_ units: Double, locale: Locale) -> String {
+        formatUnits(units, locale: locale)
+    }
+
+    /// Units in hundredths, as the pump writes a bolus and a day's insulin ("2,40").
+    public static func formatUnits(_ units: Double, locale: Locale) -> String {
         let text = String(format: "%.2f", units)
         let separator = locale.decimalSeparator ?? "."
         return separator == "." ? text : text.replacingOccurrences(of: ".", with: separator)

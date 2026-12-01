@@ -38,9 +38,10 @@ legal judgement, or his name.
 - [ ] **Copy check by hand** (a choice for the store page; the app itself shows the pump's own
       insulin figures since 2026-11-19): the listing, review notes and screenshot captions contain none of the
       words in `shared/src/dosing-vocabulary.ts` (`insulin`, `dosis`, `dose`, `dosing`, `ratio`,
-      `correction`, `korrektion`, `ICR`, `ISF`, `IE`, `IU`, `bolus`). The review notes use "never
-      calculates insulin" once and name the two pump figures the app shows ("Insulin on board",
-      "Insulin left"), which are the allow-listed phrases; the listings use none of them.
+      `correction`, `korrektion`, `ICR`, `ISF`, `IE`, `IU`, `bolus`). The review notes say once that the app
+      never calculates, suggests or takes an insulin dose, name the two pump figures the app shows
+      ("Insulin on board", "Insulin left") and describe the day view (each bolus, and bolus and basal
+      added up, as recorded); the listings use none of those words.
       Re-run after any edit:
       `    grep -inwE 'insulin|dosis|dose|dosing|ratio|correction|korrektion|ICR|ISF|IE|IU|bolus' ios/AppStore/listing.*.md`
       (no output is the pass).

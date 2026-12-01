@@ -169,3 +169,30 @@
 "reminder.snooze.oneDay" = "Remind in 1 day";
 "settings.changeReminders" = "Change reminders";
 "settings.changeReminders.footer" = "A notification when it is time to change the reservoir, the site or the sensor. Touch and hold it to be reminded again in 10 minutes, 30 minutes, 2 hours or 1 day. It follows silent mode and Focus like any notification.";
+
+/* The day view behind the calendar button */
+"history.title" = "History";
+"history.today" = "Today";
+"history.yesterday" = "Yesterday";
+"history.previous" = "The day before";
+"history.next" = "The day after";
+"history.pickDay" = "Choose a day";
+"history.retry" = "Try again";
+"history.curve" = "Glucose through the day";
+"history.curve.boluses" = "The short lines along the bottom are boluses.";
+"history.empty" = "No readings this day";
+"history.range.title" = "Time in target";
+"history.insulin.title" = "Insulin";
+"history.insulin.total" = "in total";
+"history.insulin.bolusOnly" = "as bolus";
+"history.insulin.bolus" = "Bolus";
+"history.insulin.basal" = "Basal";
+"history.insulin.source" = "Added up from the day's records.";
+"history.insulin.partial" = "The basal is based on %@ of records.";
+"history.insulin.soFar" = "The day isn't over. The records reach %@.";
+"history.boluses.title" = "Boluses";
+"history.boluses.one" = "%ld bolus";
+"history.boluses.many" = "%ld boluses";
+"history.bolus.automatic" = "Automatic";
+"history.bolus.extended" = "Extended";
+"history.bolus.carbs" = "%ld g carbs";
