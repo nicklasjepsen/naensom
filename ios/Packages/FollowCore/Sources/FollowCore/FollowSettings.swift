@@ -19,6 +19,12 @@ public struct FollowSettings: Codable, Equatable, Sendable {
     public var sensorGraceHours: Int
     /// A notification when a part is due. Off until the user turns it on and allows notifications.
     public var changeRemindersOn: Bool
+    /// The rising-fast and falling-fast reminders (`TrendReminder`): each off until the user turns
+    /// it on, each with the level it applies from, in mg/dL.
+    public var risingFastOn: Bool
+    public var risingFastMgdl: Int
+    public var fallingFastOn: Bool
+    public var fallingFastMgdl: Int
 
     public static let defaults = FollowSettings(unit: .mmolL, liveActivityOn: true, alertsOn: false, curveWindow: .sixHours)
 
@@ -26,7 +32,9 @@ public struct FollowSettings: Codable, Equatable, Sendable {
         unit: GlucoseUnit, liveActivityOn: Bool, alertsOn: Bool, curveWindow: CurveWindow,
         cartridgeDays: Int = PumpCountdown.defaultDays, cannulaDays: Int = PumpCountdown.defaultDays,
         sensorDays: Int = PumpCountdown.defaultSensorDays, changeRemindersOn: Bool = false,
-        sensorGraceHours: Int = PumpCountdown.defaultSensorGraceHours
+        sensorGraceHours: Int = PumpCountdown.defaultSensorGraceHours,
+        risingFastOn: Bool = false, risingFastMgdl: Int = TrendReminder.risingFast.defaultMgdl,
+        fallingFastOn: Bool = false, fallingFastMgdl: Int = TrendReminder.fallingFast.defaultMgdl
     ) {
         self.unit = unit
         self.liveActivityOn = liveActivityOn
@@ -37,6 +45,10 @@ public struct FollowSettings: Codable, Equatable, Sendable {
         self.sensorDays = Self.clampDays(sensorDays)
         self.sensorGraceHours = Self.clampGrace(sensorGraceHours)
         self.changeRemindersOn = changeRemindersOn
+        self.risingFastOn = risingFastOn
+        self.risingFastMgdl = TrendReminder.clamp(risingFastMgdl)
+        self.fallingFastOn = fallingFastOn
+        self.fallingFastMgdl = TrendReminder.clamp(fallingFastMgdl)
     }
 
     /// The grace period of one part: the sensor's, and none for the reservoir and the site.
@@ -82,6 +94,7 @@ public struct FollowSettings: Codable, Equatable, Sendable {
     /// A copy saved by an earlier build may still hold `autoStartLiveActivity`; it is ignored.
     private enum CodingKeys: String, CodingKey {
         case unit, liveActivityOn, alertsOn, curveWindow, cartridgeDays, cannulaDays, sensorDays, sensorGraceHours, changeRemindersOn
+        case risingFastOn, risingFastMgdl, fallingFastOn, fallingFastMgdl
     }
 
     public init(from decoder: Decoder) throws {
@@ -96,6 +109,10 @@ public struct FollowSettings: Codable, Equatable, Sendable {
         sensorDays = Self.clampDays((try? container.decodeIfPresent(Int.self, forKey: .sensorDays)) ?? fallback.sensorDays)
         sensorGraceHours = Self.clampGrace((try? container.decodeIfPresent(Int.self, forKey: .sensorGraceHours)) ?? fallback.sensorGraceHours)
         changeRemindersOn = (try? container.decodeIfPresent(Bool.self, forKey: .changeRemindersOn)) ?? fallback.changeRemindersOn
+        risingFastOn = (try? container.decodeIfPresent(Bool.self, forKey: .risingFastOn)) ?? fallback.risingFastOn
+        risingFastMgdl = TrendReminder.clamp((try? container.decodeIfPresent(Int.self, forKey: .risingFastMgdl)) ?? fallback.risingFastMgdl)
+        fallingFastOn = (try? container.decodeIfPresent(Bool.self, forKey: .fallingFastOn)) ?? fallback.fallingFastOn
+        fallingFastMgdl = TrendReminder.clamp((try? container.decodeIfPresent(Int.self, forKey: .fallingFastMgdl)) ?? fallback.fallingFastMgdl)
     }
 
     /// The stored copy, or the defaults when there is none or it cannot be read.

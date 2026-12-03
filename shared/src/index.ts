@@ -138,6 +138,7 @@ export {
   liveAlertText,
   liveRestartText,
   type LiveAlertKind,
+  type LiveTrendKind,
   type LiveAlertText,
 } from "./live/messages/index";
 export {

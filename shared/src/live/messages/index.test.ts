@@ -23,6 +23,26 @@ describe("the relay's alert copy", () => {
     );
   });
 
+  it("says rising fast and falling fast with the value and its age", () => {
+    const falling = liveAlertText("da", {
+      kind: "falling",
+      mgdl: 120,
+      unit: "mmolL",
+      ageMs: 60_000,
+    });
+    expect(falling.title).toBe("Falder hurtigt: 6,7 mmol/L · 1 min siden");
+    expect(falling.body).toContain("CGM");
+    expect(liveAlertText("en", { kind: "rising", mgdl: 150, unit: "mgdL", ageMs: 0 }).title).toBe(
+      "Rising fast: 150 mg/dL · just now",
+    );
+    expect(liveAlertText("en", { kind: "falling", mgdl: 120, unit: "mmolL", ageMs: 0 }).title).toBe(
+      "Falling fast: 6.7 mmol/L · just now",
+    );
+    expect(liveAlertText("da", { kind: "rising", mgdl: 150, unit: "mmolL", ageMs: 0 }).title).toBe(
+      "Stiger hurtigt: 8,3 mmol/L · lige nu",
+    );
+  });
+
   it("names the minutes in the no-new-readings alert, and every alert says it is a reminder", () => {
     const da20 = liveAlertText("da", { kind: "stale", ageMs: 20 * 60_000 + 5_000 });
     expect(da20.title).toBe("Ingen nye målinger i 20 min");

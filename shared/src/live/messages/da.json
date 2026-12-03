@@ -2,6 +2,8 @@
   "alert": {
     "low": "Lav: {value} {unit} · {age}",
     "high": "Høj: {value} {unit} · {age}",
+    "rising": "Stiger hurtigt: {value} {unit} · {age}",
+    "falling": "Falder hurtigt: {value} {unit} · {age}",
     "stale": "Ingen nye målinger i {minutes} min",
     "body": "En påmindelse. CGM-appens alarmer gælder stadig."
   },

@@ -2,7 +2,8 @@ import FollowCore
 import SwiftUI
 import UIKit
 
-/// Settings (plan §3): unit, colour thresholds, Live Activity, reminders, change reminders, about,
+/// Settings (plan §3): unit, colour thresholds, Live Activity, the low/high reminders, the
+/// rising-fast and falling-fast reminders with their levels, change reminders, about,
 /// the disclaimer, and "Remove this phone".
 struct SettingsView: View {
     @EnvironmentObject private var app: AppModel
@@ -91,6 +92,23 @@ struct SettingsView: View {
                     }
                 } footer: {
                     Text(L("settings.alerts.footer"))
+                }
+
+                Section {
+                    trendReminder(.risingFast)
+                    trendReminder(.fallingFast)
+                    if notifications.denied {
+                        Button(L("settings.alerts.denied")) {
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                UIApplication.shared.open(url)
+                            }
+                        }
+                        .font(.footnote)
+                    }
+                } header: {
+                    Text(L("settings.trend"))
+                } footer: {
+                    Text(L("settings.trend.footer"))
                 }
 
                 // The demo's changes are made up, and a site without a pump has none to remind about.
@@ -199,6 +217,41 @@ struct SettingsView: View {
             Button(L("settings.colours.reset")) { app.resetThresholds() }
         } else {
             Button(L("settings.colours.resetDefaults")) { app.resetThresholds() }
+        }
+    }
+
+    /// One trend reminder: its switch and, while it is on, the level it applies from.
+    @ViewBuilder private func trendReminder(_ reminder: TrendReminder) -> some View {
+        let unit = follow.settings.unit
+        Toggle(Self.label(reminder), isOn: Binding(get: { follow.settings.isOn(reminder) }, set: { app.setTrendReminder(reminder, on: $0) }))
+        if follow.settings.isOn(reminder) {
+            Stepper {
+                HStack {
+                    Text(Self.levelLabel(reminder))
+                    Spacer()
+                    Text("\(Glucose.format(follow.settings.level(of: reminder), unit: unit, locale: AppLanguage.locale)) \(unit.label)")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+            } onIncrement: {
+                app.stepTrendLevel(reminder, by: 1)
+            } onDecrement: {
+                app.stepTrendLevel(reminder, by: -1)
+            }
+        }
+    }
+
+    private static func label(_ reminder: TrendReminder) -> String {
+        switch reminder {
+        case .risingFast: return L("settings.trend.rising")
+        case .fallingFast: return L("settings.trend.falling")
+        }
+    }
+
+    private static func levelLabel(_ reminder: TrendReminder) -> String {
+        switch reminder {
+        case .risingFast: return L("settings.trend.rising.level")
+        case .fallingFast: return L("settings.trend.falling.level")
         }
     }
 

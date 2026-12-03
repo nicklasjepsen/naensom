@@ -249,6 +249,10 @@ export function createLiveRegisterHandler(deps: RegisterDeps) {
       alertsOn: data.alertsOn,
       lastAlertKind: null,
       lastAlertAt: null,
+      risingFastMgdl: data.risingFastMgdl ?? null,
+      fallingFastMgdl: data.fallingFastMgdl ?? null,
+      lastTrendKind: null,
+      lastTrendAt: null,
       lastReadingAt: null,
       lastPushAt: null,
       // The first check runs on the next minute's timer.
@@ -313,6 +317,9 @@ export function createLiveRegisterHandler(deps: RegisterDeps) {
 
     if (data.pushToStartToken !== undefined) patch.pushToStartToken = data.pushToStartToken;
     if (data.deviceToken !== undefined) patch.deviceToken = data.deviceToken;
+    // Left out by an app built before these reminders: what the relay has stays.
+    if (data.risingFastMgdl !== undefined) patch.risingFastMgdl = data.risingFastMgdl;
+    if (data.fallingFastMgdl !== undefined) patch.fallingFastMgdl = data.fallingFastMgdl;
     if (data.activityPushToken !== undefined || data.activityStartedAt !== undefined) {
       const token =
         data.activityPushToken === undefined ? row.activityPushToken : data.activityPushToken;

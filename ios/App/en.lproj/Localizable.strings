@@ -69,6 +69,12 @@
 "settings.alerts" = "Low and high reminders";
 "settings.alerts.footer" = "A notification when the glucose goes below low or above high, and when no new readings have come for 20 minutes. It is a reminder: it follows silent mode and Focus like any notification, and it does not replace the CGM app's alarms.";
 "settings.alerts.denied" = "Notifications are off for nænsom. Allow them in Settings.";
+"settings.trend" = "Reminders for fast changes";
+"settings.trend.rising" = "Rising fast";
+"settings.trend.rising.level" = "Only above";
+"settings.trend.falling" = "Falling fast";
+"settings.trend.falling.level" = "Only below";
+"settings.trend.footer" = "A notification when the glucose rises or falls fast (a single or a double arrow) and is above or below the level you chose. At most one of each kind in 30 minutes. It is a reminder: it follows silent mode and Focus like any notification, and it does not replace the CGM app's alarms.";
 "settings.about" = "About";
 "settings.privacy" = "Privacy";
 "settings.support" = "Support";

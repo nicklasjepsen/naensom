@@ -48,6 +48,11 @@ export const LiveSubscriptionId = z.string().regex(/^[a-z0-9-]{8,64}$/);
  * `POST /api/live/register`. Without `subscriptionId` it creates a subscription; with it (and the
  * `x-device-secret` header) it updates one. A token field that is absent keeps what the relay has;
  * `null` clears it. `nightscoutToken` may be left out on an update to keep the stored one.
+ *
+ * `risingFastMgdl` and `fallingFastMgdl` are the rising-fast and falling-fast reminders, each
+ * with the level it applies from: rising fast only above the one, falling fast only below the
+ * other. `null` turns the reminder off; absent (an app built before they existed) keeps what the
+ * relay has.
  */
 export const LiveRegisterRequest = z.object({
   subscriptionId: LiveSubscriptionId.optional(),
@@ -61,6 +66,8 @@ export const LiveRegisterRequest = z.object({
   unit: LiveUnit,
   thresholds: LiveThresholds,
   alertsOn: z.boolean(),
+  risingFastMgdl: mgdl.nullable().optional(),
+  fallingFastMgdl: mgdl.nullable().optional(),
   language: LiveLanguage,
 });
 export type LiveRegisterRequest = z.infer<typeof LiveRegisterRequest>;

@@ -56,8 +56,8 @@ final class AppModel: ObservableObject {
         }
         live.observe()
         // The device token is asked for again on every start of the process; it can change.
-        if follow.settings.alertsOn || follow.settings.changeRemindersOn {
-            Task { await notifications.registerIfAllowed(remote: follow.settings.alertsOn) }
+        if follow.settings.wantsRelayReminders || follow.settings.changeRemindersOn {
+            Task { await notifications.registerIfAllowed(remote: follow.settings.wantsRelayReminders) }
         }
         refreshChangesForReminders()
     }
@@ -243,6 +243,27 @@ final class AppModel: ObservableObject {
             follow.update { $0.alertsOn = allowed }
             scheduleSync()
         }
+    }
+
+    /// A rising-fast or falling-fast reminder on asks for notification permission first, like the
+    /// low/high ones; without it the switch stays off.
+    func setTrendReminder(_ reminder: TrendReminder, on: Bool) {
+        guard on else {
+            follow.update { $0.setOn(false, for: reminder) }
+            scheduleSync()
+            return
+        }
+        Task {
+            let allowed = await notifications.requestPermission()
+            follow.update { $0.setOn(allowed, for: reminder) }
+            scheduleSync()
+        }
+    }
+
+    /// One stepper step of the level a trend reminder applies from.
+    func stepTrendLevel(_ reminder: TrendReminder, by steps: Int) {
+        follow.update { $0.stepLevel(of: reminder, by: steps) }
+        scheduleSync()
     }
 
     // MARK: - Change reminders

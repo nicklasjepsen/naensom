@@ -4,7 +4,8 @@ import os
 import UIKit
 import UserNotifications
 
-/// Permission for notifications, and the APNs device token. The low/high reminders (plan §1)
+/// Permission for notifications, and the APNs device token. The low/high reminders (plan §1) and
+/// the rising-fast and falling-fast ones (`TrendReminder`)
 /// come from the relay as ordinary alert pushes to that token; the change reminders
 /// (`ChangeReminderController`) are scheduled on the phone and need the permission only. Both
 /// follow silent mode and Focus like any notification and do not replace the CGM app's alarms.
@@ -21,7 +22,7 @@ final class NotificationController: ObservableObject {
 
     private let logger = Logger(subsystem: "ninja.jepsen.naensom", category: "notifications")
 
-    /// Asks for permission and, when given and `remote` (the low/high reminders), registers for
+    /// Asks for permission and, when given and `remote` (the reminders the relay sends), registers for
     /// remote notifications. Answers whether notifications are allowed.
     func requestPermission(remote: Bool = true) async -> Bool {
         let center = UNUserNotificationCenter.current()
@@ -32,7 +33,7 @@ final class NotificationController: ObservableObject {
     }
 
     /// At launch, when a kind of reminder is on: sees whether notifications are still allowed and,
-    /// for the low/high reminders (`remote`), registers again (the token can change), without asking.
+    /// for the reminders the relay sends (`remote`), registers again (the token can change), without asking.
     func registerIfAllowed(remote: Bool = true) async {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         switch settings.authorizationStatus {

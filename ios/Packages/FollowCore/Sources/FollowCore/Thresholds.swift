@@ -73,18 +73,7 @@ public struct GlucoseThresholds: Codable, Equatable, Hashable, Sendable {
     /// between its neighbours, so the four always stay in order.
     public func stepped(_ kind: Kind, by steps: Int, unit: GlucoseUnit) -> GlucoseThresholds {
         var next = self
-        let current = self[kind]
-        let target: Int
-        switch unit {
-        case .mgdL:
-            target = current + steps
-        case .mmolL:
-            // Step from the value as shown, so 4.4 goes to 4.5 and never sticks on a rounding edge.
-            let shown = Glucose.toMmolL(current)
-            target = Glucose.toMgdl(((shown * 10).rounded() + Double(steps)) / 10)
-        }
-        let range = allowedRange(for: kind)
-        next[kind] = min(max(target, range.lowerBound), range.upperBound)
+        next[kind] = Glucose.stepped(self[kind], by: steps, unit: unit, in: allowedRange(for: kind))
         return next
     }
 

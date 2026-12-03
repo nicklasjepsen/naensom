@@ -577,14 +577,19 @@ that a viewer and a simpleMode member get nothing from the pump and a 403 from `
 The iPhone app's Live Activity is kept current by the poller's `live-poll`, `live-register` and
 `live-unregister` functions (`poller/README.md`, "iPhone push relay"). Migration `0007_live` adds
 the `LiveSubscription` table; it is not tied to a space and holds no readings, only the newest
-reading's time, the push tokens, the thresholds and the subscription's state.
+reading's time, the push tokens, the thresholds and the subscription's state. Migration
+`0011_trend_alerts` adds four nullable columns to it for the rising-fast and falling-fast
+reminders: the level each applies from (`risingFastMgdl`, `fallingFastMgdl`; null is off, which is
+what every existing row gets) and the last one sent (`lastTrendKind`, `lastTrendAt`). An app built
+before them leaves the levels out and the relay keeps what it has, so the order of releasing the
+poller and a new app build does not matter; the reminders start once both are out.
 
 - **What it needs.** The APNs key in Key Vault as `apns-key-p8` (`ios/README.md`). The Function
   App's identity already reads and writes the vault (Key Vault Secrets Officer), so `live-<id>`
   secrets need no new right. No app setting is added.
 - **Is it running?** In App Insights, `live.poll` once a minute with `count` (subscriptions checked)
   and `code` (`pushed:3,unchanged:5`). `live.check` lines carry each subscription's `code`
-  (`update:200`, `update:410:Unregistered`, `start:200`, `alert-low:200`). A run of
+  (`update:200`, `update:410:Unregistered`, `start:200`, `alert-low:200`, `alert-falling:200`). A run of
   `update:send-failed` means the key `apns-key-p8` is missing or Apple is
   unreachable; `update:403:InvalidProviderToken` means the key ID or team is wrong.
 - **Remove a phone by hand.** Delete the `LiveSubscription` row and the Key Vault secret

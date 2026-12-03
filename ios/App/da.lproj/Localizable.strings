@@ -69,6 +69,12 @@
 "settings.alerts" = "Påmindelser ved lav og høj";
 "settings.alerts.footer" = "En besked, når blodsukkeret går under lav eller over høj, og når der ikke er kommet nye målinger i 20 minutter. Det er en påmindelse: den følger lydløs og Fokus som alle andre beskeder og erstatter ikke CGM-appens alarmer.";
 "settings.alerts.denied" = "Beskeder er slået fra for nænsom. Giv lov i Indstillinger.";
+"settings.trend" = "Påmindelser ved hurtig ændring";
+"settings.trend.rising" = "Stiger hurtigt";
+"settings.trend.rising.level" = "Kun over";
+"settings.trend.falling" = "Falder hurtigt";
+"settings.trend.falling.level" = "Kun under";
+"settings.trend.footer" = "En besked, når blodsukkeret stiger eller falder hurtigt (en enkelt eller en dobbelt pil) og er over eller under det niveau, du har valgt. Højst én af hver slags på 30 minutter. Det er en påmindelse: den følger lydløs og Fokus som alle andre beskeder og erstatter ikke CGM-appens alarmer.";
 "settings.about" = "Om";
 "settings.privacy" = "Privatliv";
 "settings.support" = "Hjælp";

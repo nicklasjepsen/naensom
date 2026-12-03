@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { ALERT_REPEAT_MS, decideAlert, STALE_ALERT_AFTER_MS, type AlertState } from "./alerts";
+import {
+  ALERT_REPEAT_MS,
+  decideAlert,
+  decideTrend,
+  STALE_ALERT_AFTER_MS,
+  TREND_MAX_AGE_MS,
+  TREND_REPEAT_MS,
+  type AlertState,
+  type TrendState,
+} from "./alerts";
 
 const now = Date.UTC(2026, 10, 8, 12, 0, 0);
 const min = 60_000;
@@ -52,5 +61,69 @@ describe("the low/high reminder's repeat rules", () => {
     expect(decideAlert(state({ alertsOn: false }), reading(60), now - 2 * min, now)).toBeNull();
     expect(decideAlert(state({ deviceToken: null }), reading(60), now - 2 * min, now)).toBeNull();
     expect(decideAlert(state(), undefined, null, now)).toBeNull();
+  });
+});
+
+describe("the rising-fast and falling-fast reminders", () => {
+  const trend = (fields: Partial<TrendState> = {}): TrendState => ({
+    deviceToken: "ab".repeat(32),
+    risingFastMgdl: 144,
+    fallingFastMgdl: 126,
+    lastTrendKind: null,
+    lastTrendAt: null,
+    ...fields,
+  });
+  const going = (mgdl: number, direction: string, ageMin = 2) => ({
+    date: now - ageMin * min,
+    mgdl,
+    direction,
+  });
+
+  it("takes a single or a double arrow as fast, and nothing slower", () => {
+    for (const direction of ["SingleUp", "DoubleUp"]) {
+      expect(decideTrend(trend(), going(160, direction), now), direction).toBe("rising");
+    }
+    for (const direction of ["SingleDown", "DoubleDown"]) {
+      expect(decideTrend(trend(), going(110, direction), now), direction).toBe("falling");
+    }
+    for (const direction of ["FortyFiveUp", "Flat", "FortyFiveDown", "NOT COMPUTABLE", ""]) {
+      expect(decideTrend(trend(), going(160, direction), now), direction).toBeNull();
+      expect(decideTrend(trend(), going(110, direction), now), direction).toBeNull();
+    }
+  });
+
+  it("counts rising fast only above its level and falling fast only below its own", () => {
+    expect(decideTrend(trend(), going(144, "SingleUp"), now)).toBeNull();
+    expect(decideTrend(trend(), going(145, "SingleUp"), now)).toBe("rising");
+    expect(decideTrend(trend(), going(126, "SingleDown"), now)).toBeNull();
+    expect(decideTrend(trend(), going(125, "SingleDown"), now)).toBe("falling");
+    // Each direction looks at its own level only.
+    expect(decideTrend(trend(), going(100, "DoubleUp"), now)).toBeNull();
+    expect(decideTrend(trend(), going(200, "DoubleDown"), now)).toBeNull();
+  });
+
+  it("is off without a level, one at a time", () => {
+    const risingOnly = trend({ fallingFastMgdl: null });
+    expect(decideTrend(risingOnly, going(110, "DoubleDown"), now)).toBeNull();
+    expect(decideTrend(risingOnly, going(160, "SingleUp"), now)).toBe("rising");
+    const fallingOnly = trend({ risingFastMgdl: null });
+    expect(decideTrend(fallingOnly, going(160, "DoubleUp"), now)).toBeNull();
+    expect(decideTrend(fallingOnly, going(110, "SingleDown"), now)).toBe("falling");
+  });
+
+  it("does not repeat the same kind within 30 minutes, then does; the other kind goes at once", () => {
+    const said = trend({ lastTrendKind: "falling", lastTrendAt: new Date(now - 10 * min) });
+    expect(decideTrend(said, going(110, "SingleDown"), now)).toBeNull();
+    expect(decideTrend(said, going(160, "SingleUp"), now)).toBe("rising");
+    const old = trend({ lastTrendKind: "falling", lastTrendAt: new Date(now - TREND_REPEAT_MS) });
+    expect(decideTrend(old, going(110, "SingleDown"), now)).toBe("falling");
+  });
+
+  it("is silent without a device token, without a reading, and for a reading that is old", () => {
+    expect(decideTrend(trend({ deviceToken: null }), going(110, "DoubleDown"), now)).toBeNull();
+    expect(decideTrend(trend(), undefined, now)).toBeNull();
+    const old = { date: now - TREND_MAX_AGE_MS, mgdl: 110, direction: "DoubleDown" };
+    expect(decideTrend(trend(), old, now)).toBeNull();
+    expect(decideTrend(trend(), { ...old, date: old.date + 1 }, now)).toBe("falling");
   });
 });

@@ -2,6 +2,8 @@
   "alert": {
     "low": "Low: {value} {unit} · {age}",
     "high": "High: {value} {unit} · {age}",
+    "rising": "Rising fast: {value} {unit} · {age}",
+    "falling": "Falling fast: {value} {unit} · {age}",
     "stale": "No new readings for {minutes} min",
     "body": "A reminder. The CGM app's alarms still apply."
   },

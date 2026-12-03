@@ -80,10 +80,41 @@ final class RelayClientTests: XCTestCase {
         XCTAssertEqual(thresholds["lowMgdl"] as? Int, 80)
         XCTAssertEqual(thresholds["highMgdl"] as? Int, 180)
         XCTAssertEqual(thresholds["urgentHighMgdl"] as? Int, 260)
+        // Both trend reminders are off: present as null, which turns them off at the relay too.
+        XCTAssertTrue(body["risingFastMgdl"] is NSNull)
+        XCTAssertTrue(body["fallingFastMgdl"] is NSNull)
         XCTAssertEqual(Set(body.keys), [
             "nightscoutUrl", "nightscoutToken", "pushToStartToken", "activityPushToken", "activityStartedAt",
             "deviceToken", "apnsEnvironment", "unit", "thresholds", "alertsOn", "language",
+            "risingFastMgdl", "fallingFastMgdl",
         ])
+    }
+
+    func testATrendReminderSendsItsLevelAndTheDeviceToken() throws {
+        // Only falling fast is on, the low/high reminders are off.
+        var settings = FollowSettings(unit: .mmolL, liveActivityOn: true, alertsOn: false, curveWindow: .sixHours)
+        let tokens = LivePushTokens(pushToStart: "aa01", activity: "bb02", activityStartedAt: started, device: "cc03")
+        func make() -> RelayRegistration {
+            RelayRegistration.make(
+                source: .nightscout(site: site, token: "fixture-token"), settings: settings,
+                thresholds: .nightscoutDefaults, tokens: tokens, language: .da, environment: .sandbox
+            )
+        }
+        XCTAssertNil(make().deviceToken, "no reminder the relay sends is on")
+        settings.setOn(true, for: .fallingFast)
+        let registration = make()
+        XCTAssertEqual(registration.deviceToken, "cc03", "the relay needs the token for this reminder alone")
+        XCTAssertFalse(registration.alertsOn)
+        XCTAssertNil(registration.risingFastMgdl)
+        XCTAssertEqual(registration.fallingFastMgdl, 108)
+
+        let body = try json(RelayClient(transport: ScriptedTransport([])).registerRequest(registration, credentials: nil))
+        XCTAssertTrue(body["risingFastMgdl"] is NSNull)
+        XCTAssertEqual(body["fallingFastMgdl"] as? Int, 108)
+        XCTAssertEqual(body["alertsOn"] as? Bool, false)
+
+        settings.setOn(true, for: .risingFast)
+        XCTAssertEqual(make().risingFastMgdl, 144)
     }
 
     func testUpdateSendsTheSecretAndKeepsTheStoredToken() async throws {

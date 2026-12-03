@@ -294,6 +294,64 @@ final class FollowSettingsTests: XCTestCase {
         XCTAssertFalse(String(decoding: old.encoded(), as: UTF8.self).contains("autoStart"))
     }
 
+    func testTrendRemindersAreOffWithTheirDefaultLevels() {
+        let settings = FollowSettings.load(nil)
+        for reminder in TrendReminder.allCases {
+            XCTAssertFalse(settings.isOn(reminder))
+            XCTAssertNil(settings.relayLevel(of: reminder), "off means no level for the relay")
+        }
+        XCTAssertEqual(settings.level(of: .risingFast), 144, "8.0 mmol/L")
+        XCTAssertEqual(settings.level(of: .fallingFast), 108, "6.0 mmol/L")
+        XCTAssertFalse(settings.wantsRelayReminders)
+        // A copy saved before the reminders existed loads with them off.
+        let old = FollowSettings.load(Data(#"{"alertsOn":true,"unit":"mgdL"}"#.utf8))
+        XCTAssertFalse(old.risingFastOn)
+        XCTAssertFalse(old.fallingFastOn)
+        XCTAssertEqual(old.fallingFastMgdl, 108)
+        XCTAssertTrue(old.wantsRelayReminders, "the low/high reminders still need the device token")
+    }
+
+    func testATrendReminderKeepsItsOwnSwitchAndLevel() {
+        var settings = FollowSettings.defaults
+        settings.setOn(true, for: .fallingFast)
+        XCTAssertTrue(settings.isOn(.fallingFast))
+        XCTAssertFalse(settings.isOn(.risingFast))
+        XCTAssertTrue(settings.wantsRelayReminders)
+        XCTAssertEqual(settings.relayLevel(of: .fallingFast), 108)
+        XCTAssertNil(settings.relayLevel(of: .risingFast))
+
+        // 0.1 mmol/L a step, from the value as shown.
+        settings.stepLevel(of: .fallingFast, by: -5)
+        XCTAssertEqual(Glucose.format(settings.level(of: .fallingFast), unit: .mmolL, locale: Locale(identifier: "da")), "5,5")
+        XCTAssertEqual(settings.level(of: .risingFast), 144, "the other level does not move")
+        settings.stepLevel(of: .risingFast, by: 20)
+        XCTAssertEqual(Glucose.format(settings.level(of: .risingFast), unit: .mmolL, locale: Locale(identifier: "en")), "10.0")
+        // 1 mg/dL a step in mg/dL.
+        settings.unit = .mgdL
+        settings.stepLevel(of: .risingFast, by: 3)
+        XCTAssertEqual(settings.level(of: .risingFast), 183)
+
+        // Turned off, the level is kept for the next time.
+        settings.setOn(false, for: .fallingFast)
+        XCTAssertNil(settings.relayLevel(of: .fallingFast))
+        XCTAssertEqual(FollowSettings.load(settings.encoded()), settings)
+        XCTAssertEqual(FollowSettings.load(settings.encoded()).level(of: .risingFast), 183)
+    }
+
+    func testATrendLevelStaysInsideItsBounds() {
+        var settings = FollowSettings.defaults
+        settings.unit = .mgdL
+        settings.stepLevel(of: .fallingFast, by: -1_000)
+        XCTAssertEqual(settings.level(of: .fallingFast), TrendReminder.levelRange.lowerBound)
+        settings.stepLevel(of: .risingFast, by: 1_000)
+        XCTAssertEqual(settings.level(of: .risingFast), TrendReminder.levelRange.upperBound)
+        // A damaged copy is brought back inside them.
+        let damaged = FollowSettings.load(Data(#"{"risingFastOn":true,"risingFastMgdl":9000,"fallingFastMgdl":-4}"#.utf8))
+        XCTAssertTrue(damaged.risingFastOn)
+        XCTAssertEqual(damaged.risingFastMgdl, TrendReminder.levelRange.upperBound)
+        XCTAssertEqual(damaged.fallingFastMgdl, TrendReminder.levelRange.lowerBound)
+    }
+
     func testAPartOrDamagedCopyFallsBackField() {
         XCTAssertEqual(FollowSettings.load(Data(#"{"unit":"mgdL"}"#.utf8)).unit, .mgdL)
         XCTAssertTrue(FollowSettings.load(Data(#"{"unit":"mgdL"}"#.utf8)).liveActivityOn)

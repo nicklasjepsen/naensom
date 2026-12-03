@@ -45,7 +45,7 @@
         "body": [],
         "list": [
           "Sidens adresse og tokenet ligger i iPhonens nøglering (Keychain).",
-          "Dine indstillinger: enhed, de fire farvegrænser, og om Live Activity og påmindelser er slået til.",
+          "Dine indstillinger: enhed, de fire farvegrænser, om Live Activity og påmindelser er slået til, og de niveauer, du har valgt for påmindelserne ved hurtig stigning og hurtigt fald.",
           "Målingerne, appen viser, henter den selv fra Nightscout-siden. De bliver ikke sendt til os."
         ]
       },
@@ -58,8 +58,8 @@
           "Nightscout-sidens adresse og tokenet. De ligger krypteret i Azure Key Vault og bruges kun til at læse de nyeste målinger fra siden. Skifter du adresse eller token, gemmer Key Vault den tidligere udgave ved siden af, indtil posten bliver slettet; så forsvinder alle udgaver. Serveren skriver aldrig noget til siden.",
           "Sidens værtsnavn for sig, så vi kan begrænse antallet af forespørgsler og hjælpe, hvis noget driller.",
           "De push-tokens, Apple giver appen til Live Activity og påmindelser. Det er tilfældige koder, som kun kan bruges til at nå appen på denne telefon.",
-          "Dine indstillinger: enhed, de fire farvegrænser, om påmindelser er slået til, og sproget, så beskederne kommer på dit sprog.",
-          "Tidspunkter: hvornår den nyeste måling blev taget (kun tidspunktet, ikke værdien), hvornår der sidst blev sendt en opdatering, hvornår Live Activity startede, hvornår og hvilken slags påmindelse der sidst blev sendt (lav, høj eller ingen nye målinger), hvornår posten blev oprettet og sidst set, og hvornår siden skal læses næste gang.",
+          "Dine indstillinger: enhed, de fire farvegrænser, om påmindelser er slået til, de niveauer, du har valgt for påmindelserne ved hurtig stigning og hurtigt fald, og sproget, så beskederne kommer på dit sprog.",
+          "Tidspunkter: hvornår den nyeste måling blev taget (kun tidspunktet, ikke værdien), hvornår der sidst blev sendt en opdatering, hvornår Live Activity startede, hvornår og hvilken slags påmindelse der sidst blev sendt (lav, høj, ingen nye målinger, stiger hurtigt eller falder hurtigt), hvornår posten blev oprettet og sidst set, og hvornår siden skal læses næste gang.",
           "Hvor mange forsøg i træk der er gået galt, om telefonen følger demoen, og om appen er en test- eller App Store-udgave.",
           "Et fingeraftryk (hash) af en tilfældig hemmelighed, som kun din telefon kender, så kun den kan ændre eller slette posten."
         ]
@@ -181,9 +181,10 @@
         "list": []
       },
       {
-        "heading": "Påmindelser ved lav og høj",
+        "heading": "Påmindelser",
         "body": [
-          "Slår du dem til, får du en besked, når blodsukkeret går under lav eller over høj, og når der ikke er kommet nye målinger i 20 minutter. Beskederne følger lydløs og Fokus som alle andre beskeder."
+          "Slår du dem til, får du en besked, når blodsukkeret går under lav eller over høj, og når der ikke er kommet nye målinger i 20 minutter. Beskederne følger lydløs og Fokus som alle andre beskeder.",
+          "Du kan også få en besked, når blodsukkeret stiger eller falder hurtigt (en enkelt eller en dobbelt pil). Hver af dem slås til for sig og har sit eget niveau: stiger hurtigt gælder kun over det ene, falder hurtigt kun under det andet. Der kommer højst én af hver slags på 30 minutter."
         ],
         "list": []
       },

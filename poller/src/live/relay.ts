@@ -24,7 +24,7 @@ import {
   type ApnsRequest,
   type ApnsResult,
 } from "./apns";
-import { decideAlert } from "./alerts";
+import { decideAlert, decideTrend } from "./alerts";
 import { demoEntries } from "./demo";
 import {
   alertPayload,
@@ -43,7 +43,8 @@ import type { LivePatch, LiveRow, LiveStore } from "./store";
  * The `live-poll` pass (plan 2026-11-08-ios-follower-app §4): for each subscription that is due,
  * read the newest three entries (or the demo curve), send one Live Activity `update` when the
  * newest reading is new, restart the activity by push-to-start at 7 h 45 min, send the low/high
- * reminder by the §1 rules, and clean up what Apple or time says is gone. Log lines carry the
+ * reminder by the §1 rules and the rising-fast and falling-fast reminders (`decideTrend`), and
+ * clean up what Apple or time says is gone. Log lines carry the
  * subscription id and outcome codes only: never an address, a token or a value.
  */
 
@@ -319,19 +320,31 @@ async function restart(deps: RelayDeps, pass: Pass, content: ContentState): Prom
   return verdict;
 }
 
+/** The pass's reminders: low, high or no new readings, then rising or falling fast. */
 async function alert(
   deps: RelayDeps,
   pass: Pass,
   newest: NightscoutEntry | undefined,
   newestReadingAt: number | null,
 ): Promise<void> {
+  const sent = await rangeAlert(deps, pass, newest, newestReadingAt);
+  await trendAlert(deps, pass, newest, sent);
+}
+
+/** Sends the low, high or no-new-readings reminder when one is due; answers the kind it sent. */
+async function rangeAlert(
+  deps: RelayDeps,
+  pass: Pass,
+  newest: NightscoutEntry | undefined,
+  newestReadingAt: number | null,
+): Promise<LiveAlertKind | null> {
   const { row, now } = pass;
   const decision = decideAlert(row, newest, newestReadingAt, now);
-  if (decision === null) return;
+  if (decision === null) return null;
   if ("reset" in decision) {
     pass.patch.lastAlertKind = null;
     pass.patch.lastAlertAt = null;
-    return;
+    return null;
   }
   const kind: LiveAlertKind = decision.send;
   const language = languageOf(row);
@@ -357,6 +370,45 @@ async function alert(
     pass.patch.lastAlertKind = kind;
     pass.patch.lastAlertAt = new Date(now);
   }
+  return kind;
+}
+
+/**
+ * Sends the rising-fast or falling-fast reminder when one is due. A low reminder sent in the same
+ * pass already covers a fast fall, and a high one a fast rise: the phone gets one notification,
+ * and the trend counts as said for its 30 minutes.
+ */
+async function trendAlert(
+  deps: RelayDeps,
+  pass: Pass,
+  newest: NightscoutEntry | undefined,
+  sent: LiveAlertKind | null,
+): Promise<void> {
+  const { row, now } = pass;
+  const kind = decideTrend(row, newest, now);
+  if (kind === null || newest === undefined) return;
+  const covered = (kind === "falling" && sent === "low") || (kind === "rising" && sent === "high");
+  if (!covered) {
+    const text = liveAlertText(languageOf(row), {
+      kind,
+      mgdl: newest.mgdl,
+      unit: unitOf(row),
+      ageMs: now - newest.date,
+    });
+    const verdict = await push(deps, pass, `alert-${kind}`, "deviceToken", {
+      pushType: "alert",
+      priority: 10,
+      payload: alertPayload(text),
+      expiration: Math.max(
+        Math.floor(newest.date / 1000) + STALE_AFTER_SECONDS,
+        Math.floor(now / 1000) + 60,
+      ),
+    });
+    // Like the low/high reminder: only a retry is sent again on the next pass.
+    if (verdict === "retry") return;
+  }
+  pass.patch.lastTrendKind = kind;
+  pass.patch.lastTrendAt = new Date(now);
 }
 
 /**

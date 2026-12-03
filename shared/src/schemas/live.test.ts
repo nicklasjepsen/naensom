@@ -32,6 +32,23 @@ describe("LiveRegisterRequest", () => {
     expect(parsed.subscriptionId).toBeUndefined();
   });
 
+  it("takes the two trend levels as a number, null or nothing", () => {
+    expect(LiveRegisterRequest.parse(body).risingFastMgdl).toBeUndefined();
+    const parsed = LiveRegisterRequest.parse({
+      ...body,
+      risingFastMgdl: 144,
+      fallingFastMgdl: null,
+    });
+    expect(parsed.risingFastMgdl).toBe(144);
+    expect(parsed.fallingFastMgdl).toBeNull();
+    for (const level of [19, 601, 6.5, "144"]) {
+      expect(
+        LiveRegisterRequest.safeParse({ ...body, fallingFastMgdl: level }).success,
+        String(level),
+      ).toBe(false);
+    }
+  });
+
   it("takes the literal demo and an ISO time with an offset", () => {
     const parsed = LiveRegisterRequest.parse({
       ...body,

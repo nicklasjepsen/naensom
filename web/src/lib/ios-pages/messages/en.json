@@ -45,7 +45,7 @@
         "body": [],
         "list": [
           "The site's address and the token are kept in the iPhone's Keychain.",
-          "Your settings: unit, the four colour thresholds, and whether the Live Activity and reminders are on.",
+          "Your settings: unit, the four colour thresholds, whether the Live Activity and reminders are on, and the levels you chose for the rising-fast and falling-fast reminders.",
           "The readings the app shows, it reads from the Nightscout site itself. They are not sent to us."
         ]
       },
@@ -58,8 +58,8 @@
           "The Nightscout site's address and the token. They are kept encrypted in Azure Key Vault and used only to read the newest readings from the site. If you change the address or token, Key Vault keeps the earlier version beside it until the record is deleted; then every version goes. The server never writes anything to the site.",
           "The site's host name on its own, so we can limit the number of requests and help when something goes wrong.",
           "The push tokens Apple gives the app for the Live Activity and reminders. They are random codes that can only be used to reach the app on this phone.",
-          "Your settings: unit, the four colour thresholds, whether reminders are on, and the language, so messages arrive in yours.",
-          "Times: when the newest reading was taken (the time only, not the value), when an update was last sent, when the Live Activity started, when and which kind of reminder was last sent (low, high or no new readings), when the record was created and last seen, and when the site is due to be read next.",
+          "Your settings: unit, the four colour thresholds, whether reminders are on, the levels you chose for the rising-fast and falling-fast reminders, and the language, so messages arrive in yours.",
+          "Times: when the newest reading was taken (the time only, not the value), when an update was last sent, when the Live Activity started, when and which kind of reminder was last sent (low, high, no new readings, rising fast or falling fast), when the record was created and last seen, and when the site is due to be read next.",
           "How many attempts in a row have failed, whether the phone follows the demo, and whether the app is a test or App Store build.",
           "A fingerprint (hash) of a random secret only your phone knows, so only that phone can change or delete the record."
         ]
@@ -181,9 +181,10 @@
         "list": []
       },
       {
-        "heading": "Low and high reminders",
+        "heading": "Reminders",
         "body": [
-          "When they are on, you get a message when the glucose goes below low or above high, and when no new readings have arrived for 20 minutes. The messages follow silent mode and Focus like any other notification."
+          "When they are on, you get a message when the glucose goes below low or above high, and when no new readings have arrived for 20 minutes. The messages follow silent mode and Focus like any other notification.",
+          "You can also get a message when the glucose rises or falls fast (a single or a double arrow). Each is turned on by itself and has its own level: rising fast applies only above the one, falling fast only below the other. At most one of each kind arrives in 30 minutes."
         ],
         "list": []
       },

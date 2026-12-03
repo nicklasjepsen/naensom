@@ -265,6 +265,23 @@ describe("POST /api/live/register: update", () => {
     });
   });
 
+  it("stores the rising-fast and falling-fast levels, clears one sent as null, and keeps them when left out", async () => {
+    const h = await created();
+    expect(h.store.rows.get(ID)).toMatchObject({ risingFastMgdl: null, fallingFastMgdl: null });
+    const { nightscoutToken: _token, ...keep } = body;
+    const update = (fields: Record<string, unknown>) =>
+      h.register(request({ ...keep, subscriptionId: ID, ...fields }, auth));
+    await update({ risingFastMgdl: 144, fallingFastMgdl: 126 });
+    expect(h.store.rows.get(ID)).toMatchObject({ risingFastMgdl: 144, fallingFastMgdl: 126 });
+    // An app built before the reminders sends neither field.
+    await update({});
+    expect(h.store.rows.get(ID)).toMatchObject({ risingFastMgdl: 144, fallingFastMgdl: 126 });
+    await update({ risingFastMgdl: null, fallingFastMgdl: 110 });
+    expect(h.store.rows.get(ID)).toMatchObject({ risingFastMgdl: null, fallingFastMgdl: 110 });
+    const refused = await update({ fallingFastMgdl: 7 });
+    expect(refused.status).toBe(400);
+  });
+
   it("checks and stores a new token as a new version, and refuses one Nightscout refuses", async () => {
     const h = await created();
     const ok = await h.register(

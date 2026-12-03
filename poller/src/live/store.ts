@@ -24,6 +24,12 @@ export interface LiveRow {
   alertsOn: boolean;
   lastAlertKind: string | null;
   lastAlertAt: Date | null;
+  /** The rising-fast reminder's level in mg/dL (it applies above it), or null when it is off. */
+  risingFastMgdl: number | null;
+  /** The falling-fast reminder's level in mg/dL (it applies below it), or null when it is off. */
+  fallingFastMgdl: number | null;
+  lastTrendKind: string | null;
+  lastTrendAt: Date | null;
   lastReadingAt: Date | null;
   lastPushAt: Date | null;
   nextCheckAt: Date;

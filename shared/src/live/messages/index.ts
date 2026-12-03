@@ -11,6 +11,8 @@ import en from "./en.json";
 const messages: Record<LiveLanguage, typeof da> = { da, en };
 
 export type LiveAlertKind = "low" | "high" | "stale";
+/** The rising-fast and falling-fast reminders, which run beside the low/high one. */
+export type LiveTrendKind = "rising" | "falling";
 
 export interface LiveAlertText {
   title: string;
@@ -35,11 +37,11 @@ export function formatLiveAge(ageMs: number, language: LiveLanguage): string {
   return minutes === 0 ? age.now : fill(age.minutes, { minutes: String(minutes) });
 }
 
-/** A low or high alert for a reading `ageMs` old, or the no-new-readings alert. */
+/** A low, high, rising-fast or falling-fast alert for a reading `ageMs` old, or the no-new-readings alert. */
 export function liveAlertText(
   language: LiveLanguage,
   alert:
-    | { kind: "low" | "high"; mgdl: number; unit: LiveUnit; ageMs: number }
+    | { kind: "low" | "high" | LiveTrendKind; mgdl: number; unit: LiveUnit; ageMs: number }
     | { kind: "stale"; ageMs: number },
 ): LiveAlertText {
   const copy = messages[language].alert;

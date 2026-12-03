@@ -44,7 +44,7 @@ WHAT nænsom SHOWS
 • Danish and English.
 
 LOW AND HIGH REMINDERS
-If you like, nænsom sends a notification when the glucose goes below low or above high, and when no new readings have come for 20 minutes. It is a reminder: it follows silent mode and Focus like any notification, and it does not replace the CGM app's alarms.
+If you like, nænsom sends a notification when the glucose goes below low or above high, and when no new readings have come for 20 minutes. You can also get one when it rises fast above, or falls fast below, a level you choose. It is a reminder: it follows silent mode and Focus like any notification, and it does not replace the CGM app's alarms.
 
 GOOD TO KNOW
 • nænsom shows data from your own Nightscout site. It only reads, and never changes anything on the site.

@@ -58,6 +58,10 @@ function row(fields: Partial<LiveRow> = {}): LiveRow {
     alertsOn: true,
     lastAlertKind: null,
     lastAlertAt: null,
+    risingFastMgdl: null,
+    fallingFastMgdl: null,
+    lastTrendKind: null,
+    lastTrendAt: null,
     lastReadingAt: null,
     lastPushAt: null,
     nextCheckAt: new Date(T0),
@@ -180,7 +184,9 @@ describe("checkSubscription: the Live Activity update", () => {
 
   it("compares with the reading before, not a second copy of the newest a few seconds older", async () => {
     const copy = { ...entry(1, 120), date: T0 - min - 7_000 };
-    const h = harness([row({ deviceToken: null })], { entries: [entry(1, 120), copy, entry(6, 126)] });
+    const h = harness([row({ deviceToken: null })], {
+      entries: [entry(1, 120), copy, entry(6, 126)],
+    });
     await expect(checkSubscription(h.deps, row({ deviceToken: null }))).resolves.toBe("pushed");
     expect(aps(must(h.sent[0]))).toMatchObject({ "content-state": { mgdl: 120, delta: -6 } });
   });
@@ -387,6 +393,101 @@ describe("checkSubscription: low/high reminders", () => {
     await checkSubscription(h.deps, must(h.get()));
     expect(h.sent).toHaveLength(1);
     expect(h.get()?.failures).toBe(2);
+  });
+
+  it("sends a falling-fast reminder below its level, once in 30 minutes, without the low/high switch", async () => {
+    const r = row({
+      activityPushToken: null,
+      activityStartedAt: null,
+      alertsOn: false,
+      fallingFastMgdl: 126,
+      risingFastMgdl: 144,
+    });
+    // Falling fast, but still above the level: nothing.
+    const h = harness([r], { entries: [entry(1, 140, "SingleDown"), entry(6, 152)] });
+    await checkSubscription(h.deps, r);
+    expect(h.sent).toHaveLength(0);
+    // Under the level and still falling fast.
+    h.setNow(T0 + 5 * min);
+    h.setEntries([{ date: T0 + 3 * min, mgdl: 120, direction: "DoubleDown" }]);
+    await checkSubscription(h.deps, must(h.get()));
+    expect(h.sent).toHaveLength(1);
+    expect(must(h.sent[0]).request).toMatchObject({ deviceToken: DEVICE, pushType: "alert" });
+    expect(aps(must(h.sent[0]))).toMatchObject({
+      alert: {
+        title: "Falder hurtigt: 6,7 mmol/L · 2 min siden",
+        body: "En påmindelse. CGM-appens alarmer gælder stadig.",
+      },
+      "interruption-level": "time-sensitive",
+    });
+    expect(h.get()).toMatchObject({
+      lastTrendKind: "falling",
+      lastTrendAt: new Date(T0 + 5 * min),
+      lastAlertKind: null,
+    });
+    // Still falling fast ten minutes on: not again.
+    h.setNow(T0 + 15 * min);
+    h.setEntries([{ date: T0 + 14 * min, mgdl: 100, direction: "SingleDown" }]);
+    await checkSubscription(h.deps, must(h.get()));
+    expect(h.sent).toHaveLength(1);
+    // Thirty minutes after the first: again.
+    h.setNow(T0 + 35 * min);
+    h.setEntries([{ date: T0 + 34 * min, mgdl: 90, direction: "SingleDown" }]);
+    await checkSubscription(h.deps, must(h.get()));
+    expect(h.sent).toHaveLength(2);
+    // Turning the other way is its own reminder, above its own level.
+    h.setNow(T0 + 40 * min);
+    h.setEntries([{ date: T0 + 39 * min, mgdl: 150, direction: "SingleUp" }]);
+    await checkSubscription(h.deps, must(h.get()));
+    expect(aps(must(h.sent.at(-1)))).toMatchObject({
+      alert: { title: "Stiger hurtigt: 8,3 mmol/L · 1 min siden" },
+    });
+    expect(h.sent).toHaveLength(3);
+  });
+
+  it("sends one notification when a reading is both low and falling fast", async () => {
+    const r = row({ activityPushToken: null, activityStartedAt: null, fallingFastMgdl: 126 });
+    const h = harness([r], { entries: [entry(2, 65, "SingleDown"), entry(7, 80)] });
+    await checkSubscription(h.deps, r);
+    expect(h.sent).toHaveLength(1);
+    expect(aps(must(h.sent[0]))).toMatchObject({
+      alert: { title: "Lav: 3,6 mmol/L · 2 min siden" },
+    });
+    // The fall counts as said, so the next pass does not add a second notification.
+    expect(h.get()).toMatchObject({ lastAlertKind: "low", lastTrendKind: "falling" });
+    h.setNow(T0 + 5 * min);
+    h.setEntries([{ date: T0 + 4 * min, mgdl: 60, direction: "SingleDown" }]);
+    await checkSubscription(h.deps, must(h.get()));
+    expect(h.sent).toHaveLength(1);
+  });
+
+  it("adds the falling-fast reminder to a low that was already said", async () => {
+    const r = row({
+      activityPushToken: null,
+      activityStartedAt: null,
+      fallingFastMgdl: 126,
+      lastAlertKind: "low",
+      lastAlertAt: new Date(T0 - 10 * min),
+    });
+    const h = harness([r], { entries: [entry(1, 62, "DoubleDown")] });
+    await checkSubscription(h.deps, r);
+    expect(h.sent).toHaveLength(1);
+    expect(aps(must(h.sent[0]))).toMatchObject({
+      alert: { title: "Falder hurtigt: 3,4 mmol/L · 1 min siden" },
+    });
+  });
+
+  it("tries a trend reminder again on the next pass after a 5xx", async () => {
+    let status = 503;
+    const r = row({ activityPushToken: null, activityStartedAt: null, risingFastMgdl: 144 });
+    const h = harness([r], { entries: [entry(2, 160, "DoubleUp")], respond: () => ({ status }) });
+    await checkSubscription(h.deps, r);
+    expect(h.get()?.lastTrendKind).toBeNull();
+    status = 200;
+    h.setNow(T0 + min);
+    await checkSubscription(h.deps, must(h.get()));
+    expect(h.get()?.lastTrendKind).toBe("rising");
+    expect(h.sent).toHaveLength(2);
   });
 
   it("tries an alert again on the next pass after a 5xx", async () => {

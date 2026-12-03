@@ -12,17 +12,18 @@ listing: a change in what is collected needs new answers before the release that
 
 ## What leaves the phone, and where it goes
 
-| From the phone                                                      | Kept where                                                                                 | For how long                                                      |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| Nightscout address and read-only token                              | Key Vault secret `live-<subscriptionId>`; the host name alone in `nightscoutHost`          | Until "Remove this phone", invalid push tokens, or 30 days unused |
-| Push-to-start token, Live Activity push token, APNs device token    | `pushToStartToken`, `activityPushToken`, `deviceToken`                                     | The same                                                          |
-| Unit, language, four thresholds, reminders on/off, APNs environment | `unit`, `language`, `*Mgdl`, `alertsOn`, `apnsEnvironment`                                 | The same                                                          |
-| A device secret (made by the server, sent back on update)           | SHA-256 only, `deviceSecretHash`                                                           | The same                                                          |
-| The client IP (on every HTTP request)                               | Only in the rate limiter's memory (`RateLimiter` in `register.ts`), never stored or logged | Ten minutes to an hour, in memory                                 |
+| From the phone                                                                                                                | Kept where                                                                                      | For how long                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Nightscout address and read-only token                                                                                        | Key Vault secret `live-<subscriptionId>`; the host name alone in `nightscoutHost`               | Until "Remove this phone", invalid push tokens, or 30 days unused |
+| Push-to-start token, Live Activity push token, APNs device token                                                              | `pushToStartToken`, `activityPushToken`, `deviceToken`                                          | The same                                                          |
+| Unit, language, four thresholds, reminders on/off, the levels of the rising-fast and falling-fast reminders, APNs environment | `unit`, `language`, `*Mgdl`, `alertsOn`, `risingFastMgdl`, `fallingFastMgdl`, `apnsEnvironment` | The same                                                          |
+| A device secret (made by the server, sent back on update)                                                                     | SHA-256 only, `deviceSecretHash`                                                                | The same                                                          |
+| The client IP (on every HTTP request)                                                                                         | Only in the rate limiter's memory (`RateLimiter` in `register.ts`), never stored or logged      | Ten minutes to an hour, in memory                                 |
 
 What the relay derives and keeps: `lastReadingAt` (the time of the newest reading, not its value),
 `lastAlertKind` and `lastAlertAt` (whether the last reminder was low, high or no new readings, and
-when), `lastPushAt`, `activityStartedAt`, `failures`, `createdAt`, `lastSeenAt`.
+when), `lastTrendKind` and `lastTrendAt` (whether the last trend reminder was rising fast or
+falling fast, and when), `lastPushAt`, `activityStartedAt`, `failures`, `createdAt`, `lastSeenAt`.
 
 Retention, as the code stands (2026-11-09): "Remove this phone" deletes the Key Vault secret
 first and then the row (`removeSubscription` in `relay.ts`), so a failure leaves the row to retry.
@@ -56,8 +57,10 @@ than FollowCore).
 ### Data types collected
 
 - [x] **Health & Fitness → Health**
-  - Why: the thresholds the user sets (low, high and the two urgent values), whether the last
-    reminder was for a low or a high reading and when (`lastAlertKind`, `lastAlertAt`), and the
+  - Why: the thresholds the user sets (low, high and the two urgent values), the levels of the
+    rising-fast and falling-fast reminders, whether the last reminder was for a low or a high
+    reading or a fast rise or fall and when (`lastAlertKind`, `lastAlertAt`, `lastTrendKind`,
+    `lastTrendAt`), and the
     time of the newest reading are health information about a person, kept on our server. The
     stored Nightscout token also gives the server access to that person's glucose readings, which
     it reads every few minutes and passes to Apple in pushes (not stored).

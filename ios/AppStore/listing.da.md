@@ -49,7 +49,7 @@ DET VISER nænsom
 • Dansk og engelsk.
 
 PÅMINDELSER VED LAV OG HØJ
-Hvis du vil, sender nænsom en besked, når blodsukkeret går under lav eller over høj, og når der ikke er kommet nye målinger i 20 minutter. Det er en påmindelse: den følger lydløs og Fokus som alle andre beskeder og erstatter ikke CGM-appens alarmer.
+Hvis du vil, sender nænsom en besked, når blodsukkeret går under lav eller over høj, og når der ikke er kommet nye målinger i 20 minutter. Du kan også få en besked, når det stiger hurtigt over eller falder hurtigt under et niveau, du selv vælger. Det er en påmindelse: den følger lydløs og Fokus som alle andre beskeder og erstatter ikke CGM-appens alarmer.
 
 GODT AT VIDE
 • nænsom viser data fra jeres egen Nightscout-side. Den læser kun og ændrer aldrig noget på siden.

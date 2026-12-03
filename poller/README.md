@@ -103,12 +103,14 @@ There is no CLI for the pump cycle: `func start` runs `pump-poll` with the other
 The relay keeps the iPhone app's Live Activity current while the app is closed (plan
 `docs/superpowers/plans/2026-11-08-ios-follower-app.md` §4, §5). It is three functions in this app
 (`src/functions/live-*.ts`, logic in `src/live/`) and one table, `LiveSubscription` (migration
-`0007_live`). A subscription is one phone following one Nightscout site; it is not tied to a space
+`0007_live`; `0011_trend_alerts` adds the rising-fast and falling-fast reminders' columns). A subscription is one phone following one Nightscout site; it is not tied to a space
 and stores no reading history, only the newest reading's time.
 
 **Register.** The app posts its Nightscout address and `readable` token, its push tokens
 (push-to-start, the current activity's, and the app's own device token for alerts), the APNs
-environment, unit, the four thresholds, `alertsOn` and its language (`LiveRegisterRequest` in
+environment, unit, the four thresholds, `alertsOn`, the two trend levels (`risingFastMgdl`,
+`fallingFastMgdl`: a level in mg/dL, `null` for off, left out by an app built before them, which
+keeps what the relay has) and its language (`LiveRegisterRequest` in
 `shared/src/schemas/live.ts`, the contract with `ios/`). The address must be `https` (`400
 not-https`) or the literal `demo`. A new token or address is checked by reading one entry through
 `NightscoutSource` (`422 nightscout-refused` on 401/403, `nightscout-unreachable` otherwise) and
@@ -144,6 +146,19 @@ and the CGM app's alarms still apply (`shared/src/live/messages/`). Again after 
 out of range; a reading back in range resets it. Once when the newest reading is 20 minutes old
 ("Ingen nye målinger i 20 min"), also while the site cannot be read. `lastAlertKind` and
 `lastAlertAt` keep the state.
+
+**Rising-fast and falling-fast reminders** (`decideTrend` in `src/live/alerts.ts`). They run beside
+the low/high reminder and do not need `alertsOn`, only a device token and a level. "Fast" is the
+direction the site reports, the arrow the app draws: `SingleUp` or `DoubleUp`, `SingleDown` or
+`DoubleDown` (a Dexcom sends a single arrow from 2 mg/dL, 0.1 mmol/L, a minute); the relay
+calculates no rate of its own, so a site that sends no direction gets none. Rising fast counts only
+for a reading above `risingFastMgdl`, falling fast only below `fallingFastMgdl`, and never for a
+reading 15 minutes old. One `alert` push like the low/high one: "Falder hurtigt: 6,7 mmol/L · 2 min
+siden" / "Rising fast: 150 mg/dL · just now". The same kind is not sent again for 30 minutes,
+however the arrow flickers in between; the other kind goes at once. When the same pass sends a low
+reminder for a reading that is also falling fast (or a high one for a reading rising fast), the
+phone gets that one notification and the trend counts as said. `lastTrendKind` and `lastTrendAt`
+keep the state.
 
 **Demo.** A subscription with the address `demo` follows a made-up curve the relay computes from the
 time (`src/live/demo.ts`): readings every five minutes between about 67 and 183 mg/dL. No site is
