@@ -1,6 +1,6 @@
 # Nænsom for iPhone — an advisory review of past data, with AI
 
-**Status:** **Approved 2026-12-14** by the owner ("go for the advisory now"), as drafted, with the proposed answers to §12 standing as defaults until he says otherwise. Built on `main` the same day (server, app, evals, docs); not released, and off until the server operator sets `LIVE_REVIEW_PROVIDER` and `LIVE_REVIEW_HOSTS`. Drafted from the owner's request: "as a user I want to be able to request an advisory review of the past data; should we adjust insulin, should we make any other changes. That request should use AI on the backend to analyze the NS data." The owner's decisions are in §0; §13 says where the build differs from this text and what is still unchecked.
+**Status:** **Approved 2026-12-14** by the owner ("go for the advisory now"), as drafted, with the proposed answers to §12 standing as defaults until he says otherwise. Built on `main` the same day (server, app, evals, docs) and released as v0.8.12; off unless the server operator sets `LIVE_REVIEW_PROVIDER` and `LIVE_REVIEW_HOSTS`. Drafted from the owner's request: "as a user I want to be able to request an advisory review of the past data; should we adjust insulin, should we make any other changes. That request should use AI on the backend to analyze the NS data." The owner's decisions are in §0; §13 says where the build differs from this text and what is still unchecked.
 
 **Tags:** server part in a `vX.Y.Z` release, app part in a TestFlight build after it · **Builds on:** the push relay (`poller/src/live/`), the AI plumbing (`shared/src/ai/`, `CappedAiProvider`), the Nightscout reader (`shared/src/glucose/nightscout/`), the iPhone app's day view (`ios/App/DayHistoryView.swift`, `DayHistory.swift`) · **Spec:** `CLAUDE.md` hard rules, which this plan changes.
 
@@ -150,8 +150,8 @@ Where the code differs from the sections above, the code is right and this list 
 Not checked yet:
 
 - No live model has written a review. The evals ran on recorded answers; the five live cases run at release scope.
-- The profile, `Temp Basal` and entry shapes against a real Nightscout site.
+
 - The delivered-basal figure where the uploader leaves out stretches of zero basal, and what a closed-loop pump's own corrections do to the picture (§11).
 - The app on a real phone, VoiceOver, and a request that takes the full two minutes.
 
-§12 as it stands: 1 approved as worded; 2 and 3 as proposed; 4 the list (`LIVE_REVIEW_HOSTS`), empty until the owner fills it; 5, 6 and 7 still the owner's (`ios/AppStore/checklist.md`, "The advisory review").
+§12 as it stands after the owner's "Do it and also for App Store" (2026-12-14): 1 approved as worded; 2 and 3 as proposed; 4 the list (`LIVE_REVIEW_HOSTS`), with the owner's own site on it; 5 in the App Store build too, with the store-facing answers still his (`ios/AppStore/checklist.md`, "The advisory review"); 6 Anthropic, the provider the relay already had; 7 yes: the figures were printed for his site with `review-figures` on 2026-12-14 and the reader held on real data (14 days, 99 % of the time with readings, the pump's profile and its basal records as expected).

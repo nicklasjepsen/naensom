@@ -22,14 +22,12 @@ be settled in this folder: each line is a store-facing answer that was right for
 shows readings and needs the owner's decision for a build with the review. None of them is
 guessed here, and no build with the review is submitted before all are answered.
 
-- [ ] OWNER DECISION NEEDED: **Is the review in the App Store build at all**, or in TestFlight
-      builds only for now (plan §12, question 5)? The app shows the button whenever the relay
+- [x] **Is the review in the App Store build at all**, or in TestFlight builds only for now (plan §12, question 5)? **In the App Store build too** (owner, 2026-12-14: "Do it and also for App Store"). The lines below are still his to answer before that build is submitted. The app shows the button whenever the relay
       answers `reviewOn`, so "not in the App Store" means the production relay has no provider
       set, or a build without the screen. External TestFlight testers also go through Beta App
       Review. If the answer is no: take the review out of `review-notes.md` and the listings
       again, as each file says how.
-- [ ] OWNER DECISION NEEDED: **The demo shows the review to everyone** while the relay has a
-      provider: the relay answers `reviewOn` for the demo and a made-up review with two
+- [ ] OWNER DECISION NEEDED: **The demo shows the review to everyone** while the relay has a provider (it has one in production since 2026-12-14, on the owner's go to turn the review on): the relay answers `reviewOn` for the demo and a made-up review with two
       proposals, so App Review and anyone who taps "Try the demo" see the feature, though only
       listed sites get a real one. Wanted, or is the demo to be without it (a relay change)?
 - [ ] OWNER DECISION NEEDED: **Regulated medical device** (App Store Connect → App Store

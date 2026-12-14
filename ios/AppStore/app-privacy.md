@@ -49,7 +49,7 @@ scanner's camera frames are processed on the phone only.
 **The advisory review** (the iPhone app's "Gennemgang"; on only for Nightscout hosts the relay's
 operator has listed, and the demo). The phone sends nothing about health with the request: the
 relay reads the site itself, with the credential it already holds. As the code stands (2026-12-14,
-on `main`, not released):
+from v0.8.12 of the server):
 
 - **Read**: 14 days of entries, the treatments of the same days (boluses, carbohydrate, basal
   records) and the site's profile (`GET` only), counted and dropped in the same request.
