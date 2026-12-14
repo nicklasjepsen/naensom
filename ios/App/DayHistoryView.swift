@@ -29,6 +29,8 @@ struct DayHistoryView: View {
     @State private var attempt = 0
     /// True while a finger is moving along the curve, so the page stays put under it.
     @State private var scrubbing = false
+    /// The reading picked on the curve. Held, not observed: only the curve redraws when it changes.
+    @State private var curveSelection = CurveSelection()
 
     var body: some View {
         NavigationStack {
@@ -39,7 +41,7 @@ struct DayHistoryView: View {
                         calendar
                     }
                     if let data = loaded[day] {
-                        DayContent(data: data, scrubbing: $scrubbing)
+                        DayContent(data: data, scrubbing: $scrubbing, selection: curveSelection)
                             .id(day)
                     } else if let failed {
                         VStack(alignment: .leading, spacing: 12) {
@@ -71,6 +73,9 @@ struct DayHistoryView: View {
                 }
             }
         }
+        // A tap anywhere but on the curve puts the picked reading away, and so does another day.
+        .hidesCurveSelection(curveSelection)
+        .onChange(of: day) { curveSelection.at = nil }
         .environment(\.locale, AppLanguage.locale)
         .task(id: "\(day.timeIntervalSince1970)-\(attempt)") { await load() }
     }
@@ -184,6 +189,7 @@ private struct DayContent: View {
     @EnvironmentObject private var follow: FollowModel
     let data: DayData
     @Binding var scrubbing: Bool
+    let selection: CurveSelection
 
     var body: some View {
         let now = Date()
@@ -202,7 +208,8 @@ private struct DayContent: View {
                     label: L("history.curve"),
                     emptyText: L("history.empty"),
                     ticks: ticks,
-                    scrubbing: $scrubbing
+                    scrubbing: $scrubbing,
+                    selection: selection
                 )
                 if !ticks.isEmpty {
                     Text(L("history.curve.boluses"))

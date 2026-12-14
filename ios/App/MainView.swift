@@ -12,6 +12,8 @@ struct MainView: View {
     @State private var showHistory = false
     /// True while a finger is moving along the curve, so the page stays put under it.
     @State private var scrubbing = false
+    /// The reading picked on the curve. Held, not observed: only the curve redraws when it changes.
+    @State private var curveSelection = CurveSelection()
     /// Time in target under the value, opened and closed by a tap on the value; kept between launches.
     @AppStorage("main.showRangeSummary") private var showRangeSummary = false
 
@@ -34,7 +36,7 @@ struct MainView: View {
                     }
                     LiveActivityBanner()
                     PumpStatusSection()
-                    CurveSection(scrubbing: $scrubbing)
+                    CurveSection(scrubbing: $scrubbing, selection: curveSelection)
                     PumpChangesSection()
                     if follow.source?.isDemo == true {
                         Label(L("main.demo"), systemImage: "theatermasks")
@@ -66,6 +68,8 @@ struct MainView: View {
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showHistory) { DayHistoryView() }
         }
+        // A tap anywhere but on the curve puts the picked reading away.
+        .hidesCurveSelection(curveSelection)
         .task(id: follow.sourceKey) { await follow.refreshWhileVisible() }
     }
 }
@@ -356,10 +360,15 @@ private struct CurveSection: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var follow: FollowModel
     @Binding var scrubbing: Bool
+    let selection: CurveSelection
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker(L("main.window"), selection: Binding(get: { follow.settings.curveWindow }, set: { app.setCurveWindow($0) })) {
+            Picker(L("main.window"), selection: Binding(get: { follow.settings.curveWindow }, set: {
+                // Another stretch of time is another curve: the picked reading goes with the old one.
+                selection.at = nil
+                app.setCurveWindow($0)
+            })) {
                 ForEach(CurveWindow.allCases, id: \.self) { window in
                     Text(L("main.window.hours", window.hours)).tag(window)
                 }
@@ -375,7 +384,8 @@ private struct CurveSection: View {
                     thresholds: follow.thresholds,
                     unit: follow.settings.unit,
                     label: L("main.curve", window.hours),
-                    scrubbing: $scrubbing
+                    scrubbing: $scrubbing,
+                    selection: selection
                 )
             }
         }

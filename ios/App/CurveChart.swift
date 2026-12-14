@@ -11,7 +11,8 @@ import SwiftUI
 /// A finger anywhere on the curve picks the reading straight above or below it: sliding sideways
 /// moves from reading to reading, each with its exact value and time and a light tick from the
 /// phone, and the page does not scroll meanwhile. A slide that starts up or down scrolls the page
-/// as usual. A tap picks the nearest reading too; tapping it again, or far from any dot, hides it.
+/// as usual. A tap picks the nearest reading too; tapping it again, or far from any dot, hides it,
+/// and so does a tap anywhere else on the screen (`hidesCurveSelection`).
 struct CurveChart: View {
     let points: [Reading]
     /// The stretch of time along the x axis.
@@ -27,7 +28,8 @@ struct CurveChart: View {
     /// Moments marked with a short tick rising from the bottom of the curve.
     var ticks: [Date] = []
     @Binding var scrubbing: Bool
-    @State private var selectedAt: Date?
+    /// The picked reading, kept by the screen so a tap outside the curve can hide it.
+    @ObservedObject var selection: CurveSelection
     /// Whether the slide under way is along the curve (true) or a scroll of the page (false);
     /// decided by its first movement, nil between slides.
     @State private var slideIsAlongCurve: Bool?
@@ -36,7 +38,7 @@ struct CurveChart: View {
 
     /// The selected reading, while it is still on the curve.
     private var selected: Reading? {
-        guard let selectedAt else { return nil }
+        guard let selectedAt = selection.at else { return nil }
         return points.first { $0.at == selectedAt }
     }
 
@@ -128,8 +130,14 @@ struct CurveChart: View {
             }
         }
         // One light tick for each reading the finger reaches, none when the selection is cleared.
-        .sensoryFeedback(trigger: selectedAt) { _, picked in
+        .sensoryFeedback(trigger: selection.at) { _, picked in
             picked == nil ? nil : .selection
+        }
+        // Where the curve is on the screen, so the screen can tell a tap on it from one beside it.
+        .onGeometryChange(for: CGRect.self) { proxy in
+            proxy.frame(in: .global)
+        } action: { frame in
+            selection.chartFrame = frame
         }
         .chartXScale(domain: start...end)
         .chartYScale(domain: shown(low)...shown(high))
@@ -157,14 +165,14 @@ struct CurveChart: View {
     /// the same reading, or a tap with no reading near, clears the selection.
     private func select(at location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) {
         let nearest = reading(under: location, proxy: proxy, geometry: geometry)
-        selectedAt = selectedAt == nearest?.at ? nil : nearest?.at
+        selection.at = selection.at == nearest?.at ? nil : nearest?.at
     }
 
     /// While a finger slides along the curve: the reading in line with it, or none where the curve
     /// has a gap. The height of the finger does not matter.
     private func scrub(to location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) {
         let nearest = reading(under: location, proxy: proxy, geometry: geometry)
-        if selectedAt != nearest?.at { selectedAt = nearest?.at }
+        if selection.at != nearest?.at { selection.at = nearest?.at }
     }
 
     /// The reading nearest in time to a point on the chart, within a quarter of an hour of it.
@@ -180,6 +188,31 @@ struct CurveChart: View {
     /// mg/dL in the shown unit, unrounded so the band edges sit exactly.
     private func shown(_ mgdl: Double) -> Double {
         unit == .mmolL ? mgdl / Glucose.mgdlPerMmolL : mgdl
+    }
+}
+
+/// The reading picked on a curve. The screen the curve is on makes it and hands it to the curve,
+/// so that a tap anywhere else on that screen can hide the picked reading again.
+final class CurveSelection: ObservableObject {
+    /// The time of the picked reading; nil when none is picked.
+    @Published var at: Date?
+    /// Where the curve is on the screen. Not published: it moves with every scroll and nothing is
+    /// drawn from it.
+    var chartFrame: CGRect = .zero
+}
+
+extension View {
+    /// A tap anywhere on this view outside the curve hides the reading picked on the curve. The
+    /// tap still does what it did before: a button under it is pressed all the same. Taps on the
+    /// curve itself are the curve's own to handle.
+    func hidesCurveSelection(_ selection: CurveSelection) -> some View {
+        simultaneousGesture(
+            SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
+                if selection.at != nil, !selection.chartFrame.contains(tap.location) {
+                    selection.at = nil
+                }
+            }
+        )
     }
 }
 
