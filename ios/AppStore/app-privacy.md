@@ -1,24 +1,28 @@
 # App Privacy answers
 
 The answers for App Store Connect → the app → **App Privacy**, matched to what the code collects
-at the time of writing (`ios/App/RelaySync.swift`, `RelayClient` in FollowCore, the relay in
-`poller/src/live/`, the `LiveSubscription` model in `shared/prisma/schema.prisma`). Apple's
+at the time of writing (`ios/App/RelaySync.swift`, `ios/App/ReviewController.swift`, `RelayClient`
+and `Review.swift` in FollowCore, the relay in `poller/src/live/`, the `LiveSubscription` and
+`LiveReviewCall` models in `shared/prisma/schema.prisma`). Apple's
 definitions are at <https://developer.apple.com/app-store/app-privacy-details/>. The privacy policy
 at `https://naensom.jepsen.ninja/privacy` must say the same things.
 
 Re-check this file whenever the registration body (`LiveRegisterRequest` in `shared/src/schemas/`),
-the `LiveSubscription` table or the app's network calls change. Apple's answers are part of the
+the review's request, its input to the AI model or its call table (`shared/src/schemas/review.ts`,
+`shared/src/review/`, `poller/src/live/review.ts`), the `LiveSubscription` table or the app's
+network calls change. Apple's answers are part of the
 listing: a change in what is collected needs new answers before the release that ships it.
 
 ## What leaves the phone, and where it goes
 
-| From the phone                                                                                                                                    | Kept where                                                                                                                     | For how long                                                      |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| Nightscout address and read-only token                                                                                                            | Key Vault secret `live-<subscriptionId>`; the host name alone in `nightscoutHost`                                              | Until "Remove this phone", invalid push tokens, or 30 days unused |
-| Push-to-start token, Live Activity push token, APNs device token                                                                                  | `pushToStartToken`, `activityPushToken`, `deviceToken`                                                                         | The same                                                          |
-| Unit, language, four thresholds, the low and the high reminder on/off, the levels of the rising-fast and falling-fast reminders, APNs environment | `unit`, `language`, `*Mgdl`, `alertsOn`, `lowAlertsOn`, `highAlertsOn`, `risingFastMgdl`, `fallingFastMgdl`, `apnsEnvironment` | The same                                                          |
-| A device secret (made by the server, sent back on update)                                                                                         | SHA-256 only, `deviceSecretHash`                                                                                               | The same                                                          |
-| The client IP (on every HTTP request)                                                                                                             | Only in the rate limiter's memory (`RateLimiter` in `register.ts`), never stored or logged                                     | Ten minutes to an hour, in memory                                 |
+| From the phone                                                                                                                                    | Kept where                                                                                                                                                                                                  | For how long                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Nightscout address and read-only token                                                                                                            | Key Vault secret `live-<subscriptionId>`; the host name alone in `nightscoutHost`                                                                                                                           | Until "Remove this phone", invalid push tokens, or 30 days unused |
+| Push-to-start token, Live Activity push token, APNs device token                                                                                  | `pushToStartToken`, `activityPushToken`, `deviceToken`                                                                                                                                                      | The same                                                          |
+| Unit, language, four thresholds, the low and the high reminder on/off, the levels of the rising-fast and falling-fast reminders, APNs environment | `unit`, `language`, `*Mgdl`, `alertsOn`, `lowAlertsOn`, `highAlertsOn`, `risingFastMgdl`, `fallingFastMgdl`, `apnsEnvironment`                                                                              | The same                                                          |
+| A device secret (made by the server, sent back on update)                                                                                         | SHA-256 only, `deviceSecretHash`                                                                                                                                                                            | The same                                                          |
+| On a review request (`POST /api/live/review`, only when the user asks): the subscription id, the device secret and the phone's time zone          | The time zone is used for the request and not kept. One row per request in `LiveReviewCall`: subscription id, the site's host name, the AI provider and model, whether it succeeded, how long it took, when | Seven days (rows older are deleted when a review is asked for)    |
+| The client IP (on every HTTP request)                                                                                                             | Only in the rate limiter's memory (`RateLimiter` in `register.ts`), never stored or logged                                                                                                                  | Ten minutes to an hour, in memory                                 |
 
 What the relay derives and keeps: `lastReadingAt` (the time of the newest reading, not its value),
 `lastAlertKind` and `lastAlertAt` (whether the last reminder was low, high or no new readings, and
@@ -42,15 +46,40 @@ codes only, never an address, token, value or IP (`log.*` calls in `register.ts`
 The app reads Nightscout directly for its own screen; those readings stay on the phone. The QR
 scanner's camera frames are processed on the phone only.
 
+**The advisory review** (the iPhone app's "Gennemgang"; on only for Nightscout hosts the relay's
+operator has listed, and the demo). The phone sends nothing about health with the request: the
+relay reads the site itself, with the credential it already holds. As the code stands (2026-12-14,
+on `main`, not released):
+
+- **Read**: 14 days of entries, the treatments of the same days (boluses, carbohydrate, basal
+  records) and the site's profile (`GET` only), counted and dropped in the same request.
+- **Sent to the AI provider** (a third party; the one `LIVE_REVIEW_PROVIDER` names): computed
+  statistics only (`ReviewInput` in `shared/src/schemas/review.ts`: shares of time in, below and
+  above the target per three-hour block, averages, counts of days with lows and highs, the basal
+  delivered and programmed per block, averages around meals and corrections, daily totals) and the
+  pump's settings today (basal rates, carb ratios, correction factors by time of day), with the
+  language and the glucose unit. No single reading, no single bolus, no timestamp of one, no name,
+  no address, no token, no subscription id. This is health information about one person, and it
+  leaves our servers.
+- **Kept on the server**: no reading and no part of the review. One `LiveReviewCall` row per
+  request, as in the table above, for the daily cap; it says that a review was asked for a site,
+  and when.
+- **Kept on the phone**: the newest review (app group `UserDefaults`, key `review.last`), the OK
+  to the first-time screen and whether the relay says the review is on (the app's own
+  `UserDefaults`). "Remove this phone" deletes all three.
+- **Logs**: the subscription id and an outcome code, as for the rest of the relay.
+
 A demo subscription (`isDemo`, address `demo`) stores no address and no token; its readings are
-made up by `demo.ts`.
+made up by `demo.ts`, and its review is made up too, with no read and no model call.
 
 ## The answers
 
 **Do you or your third-party partners collect data from this app?** Yes.
 
 Third-party partners here are processors acting for the app: Microsoft Azure (the relay, the
-database, Key Vault, in West Europe) and Apple (push delivery). There is no third-party SDK in the
+database, Key Vault, in West Europe), Apple (push delivery) and, for the advisory review only, the
+AI provider the relay is set up with, which receives the computed statistics and the pump's
+settings of the person the site belongs to, and only when a user asks for a review. There is no third-party SDK in the
 app: no analytics, no crash reporter, no ads (`ios/project.yml` has no package dependencies other
 than FollowCore).
 
@@ -63,7 +92,11 @@ than FollowCore).
     `lastTrendAt`), and the
     time of the newest reading are health information about a person, kept on our server. The
     stored Nightscout token also gives the server access to that person's glucose readings, which
-    it reads every few minutes and passes to Apple in pushes (not stored).
+    it reads every few minutes and passes to Apple in pushes (not stored). For the advisory review
+    the server also reads 14 days of that person's readings and pump records, and sends computed
+    statistics and the pump's settings to the AI provider (not stored on our server; the provider's
+    own retention is in its terms, which the privacy policy must point to). The row that says a
+    review was asked for is health-related too.
   - Linked to the user's identity: **Yes** (see "Linked or not linked" below).
   - Used for tracking: **No**.
   - Purposes: **App Functionality** only (the Live Activity updates and the reminders).
@@ -89,7 +122,11 @@ than FollowCore).
 - [ ] Browsing History, Search History, Purchases: nothing.
 - [ ] Identifiers → User ID: there is no user or account; the subscription id is per install and is
       declared under Device ID.
-- [ ] Usage Data (product interaction, advertising data): no analytics in the app.
+- [ ] Usage Data (product interaction, advertising data): no analytics in the app. The one record
+      of something the user did is the `LiveReviewCall` row (a review was asked for, and when),
+      kept seven days for the daily cap and covered under Health above. Whether Apple's "Product
+      Interaction" should be ticked for it as well is the owner's call (`checklist.md`, "The
+      advisory review").
 - [ ] Diagnostics (crash data, performance data, other): no crash or performance SDK. The relay's
       own operational logs (outcome codes per subscription id, in App Insights) are generated on the
       server and carry nothing from the phone beyond the subscription id already declared. Apple's own
@@ -99,6 +136,22 @@ than FollowCore).
   after servicing the request" need not be disclosed). Verify that App Insights keeps its default
   IP masking for the function app before relying on this (`poller/host.json` and the App Insights
   resource in `infra/`); if it ever stores client IPs, the answer changes.
+
+### The advisory review and third-party AI
+
+Apple's guideline 5.1.2(i) asks an app to say clearly where personal data is shared with third
+parties, third-party AI included, and to get explicit permission first. The app's first-time
+screen does the asking: it says that the server reads the last 14 days from the site, works out
+figures and sends the figures and the pump's settings to "an AI service", that neither readings
+nor the review are kept on the server, and it sends nothing until the user taps "Det er i orden" /
+"That's fine". It does not name the provider, because the provider is a server setting the app
+does not know. `checklist.md` ("The advisory review") lists this for the owner: whether naming the
+provider on the privacy page is enough, or the screen must name it.
+
+The purposes stay **App Functionality** and tracking stays **No**: the statistics are sent to
+produce the review the user asked for and for nothing else. That holds only while the provider's
+terms say it does not use the data for its own purposes (training included); check them before
+answering.
 
 ### Tracking
 
@@ -135,3 +188,8 @@ this file recommends Yes.
 - [ ] App Insights IP masking checked (above).
 - [ ] The relay's idle and no-token cleanups delete the Key Vault secret before the row, or a sweep
       removes orphaned `live-*` secrets (see "Retention" above).
+- [ ] If the submitted build carries the advisory review: the privacy policy says what a review
+      reads, what goes to the AI provider and that neither readings nor the review are kept, names
+      the provider and points to its terms; the section "The advisory review" above still matches
+      `poller/src/live/review.ts` and `shared/src/review/`; and the owner's answers in
+      `checklist.md` ("The advisory review") are in.

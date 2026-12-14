@@ -204,3 +204,33 @@
 "history.bolus.automatic" = "Automatisk";
 "history.bolus.extended" = "Forlænget";
 "history.bolus.carbs" = "%ld g kulhydrat";
+
+/* Gennemgangen bag sin egen knap */
+"review.title" = "Gennemgang";
+"review.intro" = "Her kan du bede om en gennemgang af de seneste 14 dage: hvad tallene viser, og om der er noget i pumpens indstillinger, som det kan være værd at tale med jeres diabetesteam om.";
+"review.ask" = "Bed om en gennemgang";
+"review.askAgain" = "Bed om en ny gennemgang";
+"review.waiting" = "Gennemgangen er på vej. Det kan tage et minut eller to, så lad bare appen være åben imens.";
+"review.made" = "Lavet %@";
+"review.basis" = "Ud fra de %ld dage før, med målinger i %ld %% af tiden.";
+"review.standing.proposal" = "Gennemgangen er lavet af en AI-model ud fra tal for %ld dage. Se den som et forslag, og gå den igennem med jeres diabetesteam, før I ændrer noget. nænsom ændrer ikke noget på pumpen.";
+"review.standing.check" = "Tjek først, at tallene under \"I dag\" passer med pumpen. De er læst fra jeres Nightscout og kan være bagud.";
+"review.observations" = "Det viser tallene";
+"review.proposals" = "Forslag til indstillinger";
+"review.other" = "Andet at se på";
+"review.proposal.today" = "I dag";
+"review.proposal.proposed" = "Forslag";
+"review.proposal.spoken" = "%@: i dag %@, forslag %@ %@";
+"review.noProposal" = "Der er ikke noget forslag denne gang.";
+"review.dropped.one" = "%ld forslag er udeladt, fordi det lå uden for de grænser, nænsom holder forslag inden for.";
+"review.dropped.many" = "%ld forslag er udeladt, fordi de lå uden for de grænser, nænsom holder forslag inden for.";
+"review.demo" = "Det her er demoen. Gennemgangen er opdigtet.";
+"review.consent.title" = "Før den første gennemgang";
+"review.consent.what" = "En gennemgang ser på de seneste 14 dage. Den fortæller, hvad tallene viser, og kan komme med forslag til ændringer i pumpens indstillinger, som I kan gå igennem med jeres diabetesteam. Den er lavet af en AI-model, og nænsom ændrer ikke noget på pumpen.";
+"review.consent.sent" = "Når du beder om en gennemgang, læser nænsoms server de seneste 14 dage fra jeres Nightscout, regner tal ud af dem og sender tallene og pumpens indstillinger til en AI-tjeneste. Hverken målinger eller gennemgangen bliver gemt på serveren. Gennemgangen ligger kun på denne telefon.";
+"review.consent.ok" = "Det er i orden";
+"review.error.tooLittleData" = "Der er endnu ikke 14 dage med nok målinger.";
+"review.error.capReached" = "Der er ikke flere gennemgange i dag. Prøv igen i morgen.";
+"review.error.noProfile" = "Pumpens indstillinger ligger ikke på jeres Nightscout-side.";
+"review.error.notOpen" = "Gennemgangen er ikke åben for denne side.";
+"review.error.later" = "Gennemgangen kunne ikke laves lige nu. Prøv igen senere.";

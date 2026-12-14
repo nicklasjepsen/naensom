@@ -28,6 +28,19 @@ public struct RelayCredentials: Codable, Equatable, Sendable {
     }
 }
 
+/// What the relay answered a registration: the credentials to keep, and what it offers this phone.
+public struct RelayRegistered: Equatable, Sendable {
+    public var credentials: RelayCredentials
+    /// The advisory review (`Review.swift`) is open for the site this phone follows. A relay from
+    /// before the review says nothing about it, which is no.
+    public var reviewOn: Bool
+
+    public init(credentials: RelayCredentials, reviewOn: Bool = false) {
+        self.credentials = credentials
+        self.reviewOn = reviewOn
+    }
+}
+
 /// The push tokens the app has collected.
 public struct LivePushTokens: Equatable, Sendable {
     /// Per install: lets the relay start a new activity with the app closed (the 8-hour restart).
@@ -149,7 +162,7 @@ public enum RelayError: Error, Equatable, Sendable {
 /// Registers this phone with the relay, keeps the registration current, and removes it.
 public struct RelayClient: Sendable {
     let transport: HTTPTransport
-    private let baseURL: URL
+    let baseURL: URL
 
     public init(transport: HTTPTransport, baseURL: URL = RelayConfig.baseURL) {
         self.transport = transport
@@ -158,8 +171,9 @@ public struct RelayClient: Sendable {
 
     /// Creates the subscription, or updates it when there are credentials. An update the relay no
     /// longer recognises (wrong secret, or the subscription is gone) becomes a new subscription, so
-    /// a phone the relay forgot registers again by itself. Answers the credentials to keep.
-    public func sync(_ registration: RelayRegistration, credentials: RelayCredentials?) async throws -> RelayCredentials {
+    /// a phone the relay forgot registers again by itself. Answers the credentials to keep, and
+    /// whether the review is open for this phone.
+    public func sync(_ registration: RelayRegistration, credentials: RelayCredentials?) async throws -> RelayRegistered {
         if let credentials {
             do {
                 return try await update(registration, credentials: credentials)
@@ -173,22 +187,28 @@ public struct RelayClient: Sendable {
     }
 
     /// A new subscription. The device secret comes back only now.
-    public func create(_ registration: RelayRegistration) async throws -> RelayCredentials {
+    public func create(_ registration: RelayRegistration) async throws -> RelayRegistered {
         let request = registerRequest(registration, credentials: nil)
         let body = try await send(request)
         guard let answer = try? JSONDecoder().decode(RegisterAnswer.self, from: body),
               !answer.subscriptionId.isEmpty, let secret = answer.deviceSecret, !secret.isEmpty
         else { throw RelayError.badResponse }
-        return RelayCredentials(subscriptionId: answer.subscriptionId, deviceSecret: secret)
+        return RelayRegistered(
+            credentials: RelayCredentials(subscriptionId: answer.subscriptionId, deviceSecret: secret),
+            reviewOn: answer.reviewOn
+        )
     }
 
     /// Updates the subscription. The token is left out: the relay keeps the one it stored.
-    public func update(_ registration: RelayRegistration, credentials: RelayCredentials) async throws -> RelayCredentials {
+    public func update(_ registration: RelayRegistration, credentials: RelayCredentials) async throws -> RelayRegistered {
         let request = registerRequest(registration, credentials: credentials)
         let body = try await send(request)
         guard let answer = try? JSONDecoder().decode(RegisterAnswer.self, from: body), !answer.subscriptionId.isEmpty
         else { throw RelayError.badResponse }
-        return RelayCredentials(subscriptionId: answer.subscriptionId, deviceSecret: credentials.deviceSecret)
+        return RelayRegistered(
+            credentials: RelayCredentials(subscriptionId: answer.subscriptionId, deviceSecret: credentials.deviceSecret),
+            reviewOn: answer.reviewOn
+        )
     }
 
     /// "Remove this phone": deletes the subscription and the relay's copy of the token. A
@@ -249,6 +269,20 @@ public struct RelayClient: Sendable {
     private struct RegisterAnswer: Decodable {
         var subscriptionId: String
         var deviceSecret: String?
+        var reviewOn: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case subscriptionId, deviceSecret, reviewOn
+        }
+
+        /// `reviewOn` is optional in the contract: absent, or anything but `true`, is no, and
+        /// never fails the registration.
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            subscriptionId = try container.decode(String.self, forKey: .subscriptionId)
+            deviceSecret = try container.decodeIfPresent(String.self, forKey: .deviceSecret)
+            reviewOn = (try? container.decodeIfPresent(Bool.self, forKey: .reviewOn)) ?? false
+        }
     }
 
     private struct ErrorAnswer: Decodable {

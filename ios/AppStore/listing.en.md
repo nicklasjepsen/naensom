@@ -2,7 +2,10 @@
 
 The text for App Store Connect's English (U.K.) localisation, and the same text for English (U.S.)
 if that is the primary language. Copy the text inside each fenced block as it is. The Danish
-localisation is `listing.da.md`, with the same content and the same copy rules.
+localisation is `listing.da.md`, with the same content and the same copy rules, including what
+it says about the advisory review: the section "REVIEW" and the two lines under "GOOD TO KNOW"
+are for a build that carries the review, and `listing.da.md` says what to put back for one that
+does not.
 
 ## App name (max 30)
 
@@ -46,14 +49,18 @@ WHAT nænsom SHOWS
 LOW AND HIGH REMINDERS
 If you like, nænsom sends a notification when the glucose goes below low or above high, and when no new readings have come for 20 minutes. You can also get one when it rises fast above, or falls fast below, a level you choose. It is a reminder: it follows silent mode and Focus like any notification, and it does not replace the CGM app's alarms.
 
+REVIEW (ONLY FOR SOME SITES)
+For the Nightscout sites that the person who runs nænsom's server has opened it for, nænsom has a review. When you ask for it, an AI model looks at figures worked out from the last 14 days and says what the numbers show. It may propose changes to the pump's settings for you to go through with your diabetes team. Every proposal is kept within fixed limits that nænsom checks itself. nænsom changes nothing on the pump, and never proposes what to give now, for a meal or a high glucose. For every other site there is no review, and the app shows no button for it.
+
 GOOD TO KNOW
 • nænsom shows data from your own Nightscout site. It only reads, and never changes anything on the site.
-• nænsom is not a medical device. It makes no treatment decisions and gives no treatment advice.
+• nænsom is not approved as a medical device.
+• nænsom makes no treatment decisions. Outside the review it gives no treatment advice, and the review's proposals are for you and your diabetes team to decide on.
 • Keep the CGM app and its alarms. nænsom shows the glucose; it does not monitor it.
 • Every reading is shown with its age, so an old value never looks new.
 
 PRIVACY
-The site's address and the token stay on your phone and with nænsom's server in Western Europe, which keeps the Live Activity up to date. The server stores no readings, only the time of the newest one. No ads and no tracking. "Remove this phone" in Settings deletes it all again in one tap.
+The site's address and the token stay on your phone and with nænsom's server in Western Europe, which keeps the Live Activity up to date. The server stores no readings, only the time of the newest one. If you ask for a review, the server reads the last 14 days from the site, works out figures from them and sends the figures and the pump's settings to an AI service; neither the readings nor the review are kept on the server. No ads and no tracking. "Remove this phone" in Settings deletes it all again in one tap.
 
 nænsom is free.
 ```

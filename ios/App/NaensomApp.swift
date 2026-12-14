@@ -15,6 +15,7 @@ struct NaensomApp: App {
                 .environmentObject(app.live)
                 .environmentObject(app.relay)
                 .environmentObject(app.notifications)
+                .environmentObject(app.review)
                 .environment(\.locale, AppLanguage.locale)
                 // The follow link (plan §3), as a universal link (applinks:naensom.jepsen.ninja).
                 .onOpenURL { url in app.open(url) }

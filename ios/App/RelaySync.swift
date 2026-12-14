@@ -10,6 +10,10 @@ import os
 @MainActor
 final class RelaySync: ObservableObject {
     @Published private(set) var error: RelayError?
+    /// The advisory review is open for the site this phone follows: what the relay's last register
+    /// answer said (`reviewOn`), kept between launches. The main screen shows the review button
+    /// only while this is true.
+    @Published private(set) var reviewOn = ReviewStore.isOn
 
     /// Debug builds get their push tokens from Apple's sandbox, TestFlight and App Store builds
     /// from production; the relay must push through the matching host.
@@ -57,8 +61,12 @@ final class RelaySync: ObservableObject {
             do {
                 // Credentials are always stored, even during "Remove this phone": the removal
                 // needs them to delete what this request created.
-                let credentials = try await client.sync(next, credentials: RelayCredentialStore.read())
-                RelayCredentialStore.write(credentials)
+                let registered = try await client.sync(next, credentials: RelayCredentialStore.read())
+                RelayCredentialStore.write(registered.credentials)
+                if registered.reviewOn != reviewOn {
+                    reviewOn = registered.reviewOn
+                    ReviewStore.isOn = registered.reviewOn
+                }
                 lastSent = next
                 lastSentAt = Date()
                 retryDelay = Self.firstRetry
@@ -129,5 +137,8 @@ final class RelaySync: ObservableObject {
         lastSentAt = nil
         retryDelay = Self.firstRetry
         error = nil
+        // What the relay said was about the registration that is gone.
+        reviewOn = false
+        ReviewStore.isOn = false
     }
 }

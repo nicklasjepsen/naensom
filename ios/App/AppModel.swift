@@ -4,8 +4,8 @@ import Foundation
 
 /// Ties the pieces together: what the app follows (`FollowModel`), the Live Activity
 /// (`LiveActivityController`), the relay registration (`RelaySync`), the reminders
-/// (`NotificationController`) and the change reminders (`ChangeReminderController`). The screens
-/// call these actions; the pieces never call each other.
+/// (`NotificationController`), the change reminders (`ChangeReminderController`) and the advisory
+/// review (`ReviewController`). The screens call these actions; the pieces never call each other.
 @MainActor
 final class AppModel: ObservableObject {
     /// One for the process: the window's and the one the app delegate wakes without a window.
@@ -16,6 +16,7 @@ final class AppModel: ObservableObject {
     let relay = RelaySync()
     let notifications = NotificationController.shared
     let changeReminders = ChangeReminderController.shared
+    let review = ReviewController()
 
     /// A follow link that arrived while the phone is not set up; onboarding picks it up.
     @Published var pendingLink: FollowLink?
@@ -313,9 +314,22 @@ final class AppModel: ObservableObject {
         Task { await follow.refreshPumpChanges() }
     }
 
+    // MARK: - Review
+
+    /// "Ask for a review". When the relay answers that it does not know this phone, or that the
+    /// review is not open for the site, the phone registers again: that brings new credentials or
+    /// the relay's present word on the review, which the button on the main screen follows.
+    func askForReview() {
+        Task {
+            guard case .refused(let code) = await review.ask() else { return }
+            if [.badDeviceSecret, .off, .notAllowed].contains(code) { syncNow(force: true) }
+        }
+    }
+
     // MARK: - Remove this phone
 
-    /// Ends the activities, deletes the relay's copy and clears the phone, back to onboarding.
+    /// Ends the activities, deletes the relay's copy and clears the phone (the last review and the
+    /// OK to ask for one too), back to onboarding.
     /// Answers false, and changes nothing, when the relay cannot be reached and `localOnly` and
     /// `fallBackToLocal` are false; the screen then offers to remove it from this phone only. A
     /// removal from the phone only leaves the relay's deletion pending (`PendingUnregisterSync`).
@@ -335,6 +349,7 @@ final class AppModel: ObservableObject {
         await live.endAll()
         notifications.reset()
         changeReminders.clear()
+        review.clear()
         follow.forget()
         return true
     }

@@ -204,3 +204,33 @@
 "history.bolus.automatic" = "Automatic";
 "history.bolus.extended" = "Extended";
 "history.bolus.carbs" = "%ld g carbs";
+
+/* The review behind its own button */
+"review.title" = "Review";
+"review.intro" = "Here you can ask for a review of the last 14 days: what the numbers show, and whether anything in the pump's settings may be worth talking to your diabetes team about.";
+"review.ask" = "Ask for a review";
+"review.askAgain" = "Ask for a new review";
+"review.waiting" = "The review is on its way. It can take a minute or two, so keep the app open meanwhile.";
+"review.made" = "Made %@";
+"review.basis" = "From the %ld days before, with readings for %ld%% of the time.";
+"review.standing.proposal" = "The review is made by an AI model from %ld days of figures. See it as a proposal, and go through it with your diabetes team before you change anything. nænsom changes nothing on the pump.";
+"review.standing.check" = "First check that the values under \"Today\" match the pump. They are read from your Nightscout site and can be behind.";
+"review.observations" = "What the numbers show";
+"review.proposals" = "Proposed setting changes";
+"review.other" = "Other things to look at";
+"review.proposal.today" = "Today";
+"review.proposal.proposed" = "Proposal";
+"review.proposal.spoken" = "%@: today %@, proposal %@ %@";
+"review.noProposal" = "There is no proposal this time.";
+"review.dropped.one" = "%ld proposal was left out because it was outside the limits nænsom keeps proposals within.";
+"review.dropped.many" = "%ld proposals were left out because they were outside the limits nænsom keeps proposals within.";
+"review.demo" = "This is the demo. The review is made up.";
+"review.consent.title" = "Before the first review";
+"review.consent.what" = "A review looks at the last 14 days. It says what the numbers show, and may propose changes to the pump's settings for you to go through with your diabetes team. It is made by an AI model, and nænsom changes nothing on the pump.";
+"review.consent.sent" = "When you ask for a review, nænsom's server reads the last 14 days from your Nightscout site, works out figures from them and sends the figures and the pump's settings to an AI service. Neither the readings nor the review are kept on the server. The review is only on this phone.";
+"review.consent.ok" = "That's fine";
+"review.error.tooLittleData" = "There are not yet 14 days with enough readings.";
+"review.error.capReached" = "No more reviews today. Try again tomorrow.";
+"review.error.noProfile" = "The pump's settings are not on your Nightscout site.";
+"review.error.notOpen" = "The review is not open for this site.";
+"review.error.later" = "The review could not be made just now. Try again later.";

@@ -8,8 +8,10 @@ struct MainView: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var follow: FollowModel
     @EnvironmentObject private var live: LiveActivityController
+    @EnvironmentObject private var relay: RelaySync
     @State private var showSettings = false
     @State private var showHistory = false
+    @State private var showReview = false
     /// True while a finger is moving along the curve, so the page stays put under it.
     @State private var scrubbing = false
     /// The reading picked on the curve. Held, not observed: only the curve redraws when it changes.
@@ -48,16 +50,20 @@ struct MainView: View {
                         .foregroundStyle(.secondary)
                 }
                 .padding()
-                // Room to scroll the last lines clear of the two buttons.
+                // Room to scroll the last lines clear of the buttons.
                 .padding(.bottom, FloatingButton.size + 12)
             }
             .scrollDisabled(scrubbing)
             // No navigation bar: it held only the settings button and pushed everything down.
             .toolbar(.hidden, for: .navigationBar)
             // The days gone by have their own view behind the calendar button, so this screen
-            // stays about now.
+            // stays about now. The review has its own button too, only while the relay says it is
+            // open for this site (`RelaySync.reviewOn`).
             .overlay(alignment: .bottomTrailing) {
                 HStack(spacing: 12) {
+                    if relay.reviewOn {
+                        FloatingButton(symbol: "text.magnifyingglass", label: L("review.title")) { showReview = true }
+                    }
                     FloatingButton(symbol: "calendar", label: L("history.title")) { showHistory = true }
                     FloatingButton(symbol: "gearshape", label: L("settings.title")) { showSettings = true }
                 }
@@ -67,6 +73,7 @@ struct MainView: View {
             .refreshable { await follow.refresh() }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showHistory) { DayHistoryView() }
+            .sheet(isPresented: $showReview) { ReviewView() }
         }
         // A tap anywhere but on the curve puts the picked reading away.
         .hidesCurveSelection(curveSelection)
@@ -74,7 +81,7 @@ struct MainView: View {
     }
 }
 
-/// History and settings, as round buttons floating over the bottom corner of the screen, where a
+/// The review, history and settings, as round buttons floating over the bottom corner of the screen, where a
 /// thumb reaches them and they take no room from the content. Glass where the system has it
 /// (iOS 26), otherwise the system's thin material.
 private struct FloatingButton: View {

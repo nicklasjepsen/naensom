@@ -5,9 +5,19 @@ fenced block as it is. The limits are Apple's; `checklist.md` says how the lengt
 The English localisation is `listing.en.md`, with the same content.
 
 Rules this copy keeps (plan `docs/superpowers/plans/2026-11-08-ios-follower-app.md` §6): it shows
-data from the user's own Nightscout site, it is not medical equipment, it makes no treatment
-decisions, it does not replace the CGM app and its alarms, CarPlay is only "see it on the CarPlay
-screen", and there is nothing about medication or treatment advice.
+data from the user's own Nightscout site, it makes no treatment decisions, it does not replace the
+CGM app and its alarms, and CarPlay is only "see it on the CarPlay screen".
+
+**The advisory review** (plan `docs/superpowers/plans/2026-12-14-ios-advisory-review.md` §7). A
+build with the review gives advice about treatment, so the listing no longer says that the app
+gives none. The section "GENNEMGANG" says what the review is, who has it and what it never does,
+and "GODT AT VIDE" says the app is not approved as medical equipment, which is a fact, instead of
+that it is not medical equipment, which is a legal judgement (`checklist.md`, "The advisory
+review"). The section is written inside the copy check in `checklist.md`: it says "pumpens
+indstillinger" and names no setting. If the submitted build does not carry the review, take the
+section "GENNEMGANG" and the review sentence under "PRIVATLIV" out again, and the third line of
+"GODT AT VIDE" goes back to "Den træffer ingen beslutninger om behandling og giver ingen råd om
+behandling."
 
 ## App name (max 30)
 
@@ -51,14 +61,18 @@ DET VISER nænsom
 PÅMINDELSER VED LAV OG HØJ
 Hvis du vil, sender nænsom en besked, når blodsukkeret går under lav eller over høj, og når der ikke er kommet nye målinger i 20 minutter. Du kan også få en besked, når det stiger hurtigt over eller falder hurtigt under et niveau, du selv vælger. Det er en påmindelse: den følger lydløs og Fokus som alle andre beskeder og erstatter ikke CGM-appens alarmer.
 
+GENNEMGANG (KUN FOR NOGLE SIDER)
+For de Nightscout-sider, som den, der driver nænsoms server, har åbnet for, har nænsom en gennemgang. Når du beder om den, ser en AI-model på tal, der er regnet ud af de seneste 14 dage, og fortæller, hvad tallene viser. Den kan komme med forslag til ændringer i pumpens indstillinger, som I kan gå igennem med jeres diabetesteam. Hvert forslag holdes inden for faste grænser, som nænsom selv tjekker. nænsom ændrer ikke noget på pumpen og foreslår aldrig, hvad der skal gives nu, til et måltid eller et højt blodsukker. For alle andre sider findes gennemgangen ikke, og appen viser ingen knap til den.
+
 GODT AT VIDE
 • nænsom viser data fra jeres egen Nightscout-side. Den læser kun og ændrer aldrig noget på siden.
-• nænsom er ikke medicinsk udstyr. Den træffer ingen beslutninger om behandling og giver ingen råd om behandling.
+• nænsom er ikke godkendt som medicinsk udstyr.
+• nænsom træffer ingen beslutninger om behandling. Uden for gennemgangen giver den ingen råd om behandling, og gennemgangens forslag er noget, I og jeres diabetesteam tager stilling til.
 • Behold CGM-appen og dens alarmer. nænsom viser blodsukkeret; den overvåger det ikke.
 • Hver måling vises med sin alder, så en gammel værdi aldrig ligner en ny.
 
 PRIVATLIV
-Sidens adresse og tokenet ligger på din telefon og hos nænsoms server i Vesteuropa, som holder Live Activity opdateret. Serveren gemmer ingen målinger, kun tidspunktet for den seneste. Ingen reklamer og ingen sporing. Med "Fjern denne telefon" i Indstillinger sletter du det hele igen med ét tryk.
+Sidens adresse og tokenet ligger på din telefon og hos nænsoms server i Vesteuropa, som holder Live Activity opdateret. Serveren gemmer ingen målinger, kun tidspunktet for den seneste. Beder du om en gennemgang, læser serveren de seneste 14 dage fra siden, regner tal ud af dem og sender tallene og pumpens indstillinger til en AI-tjeneste; hverken målinger eller gennemgangen bliver gemt på serveren. Ingen reklamer og ingen sporing. Med "Fjern denne telefon" i Indstillinger sletter du det hele igen med ét tryk.
 
 nænsom er gratis.
 ```

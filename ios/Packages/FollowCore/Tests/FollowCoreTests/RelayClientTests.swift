@@ -55,8 +55,9 @@ final class RelayClientTests: XCTestCase {
 
     func testCreateSendsEveryFieldOfTheContract() async throws {
         let transport = ScriptedTransport([.answer(200, #"{"subscriptionId":"sub-1","deviceSecret":"secret-1"}"#)])
-        let credentials = try await RelayClient(transport: transport).sync(registration(), credentials: nil)
-        XCTAssertEqual(credentials, RelayCredentials(subscriptionId: "sub-1", deviceSecret: "secret-1"))
+        let registered = try await RelayClient(transport: transport).sync(registration(), credentials: nil)
+        XCTAssertEqual(registered.credentials, RelayCredentials(subscriptionId: "sub-1", deviceSecret: "secret-1"))
+        XCTAssertFalse(registered.reviewOn, "a relay that says nothing about the review has it off")
 
         let request = try XCTUnwrap(transport.requests.first)
         XCTAssertEqual(request.httpMethod, "POST")
@@ -157,7 +158,7 @@ final class RelayClientTests: XCTestCase {
     func testUpdateSendsTheSecretAndKeepsTheStoredToken() async throws {
         let transport = ScriptedTransport([.answer(200, #"{"subscriptionId":"sub-1"}"#)])
         let old = RelayCredentials(subscriptionId: "sub-1", deviceSecret: "secret-1")
-        let credentials = try await RelayClient(transport: transport).sync(registration(), credentials: old)
+        let credentials = try await RelayClient(transport: transport).sync(registration(), credentials: old).credentials
         XCTAssertEqual(credentials, old, "the secret is kept: an update does not return it")
 
         let request = try XCTUnwrap(transport.requests.first)
@@ -174,13 +175,45 @@ final class RelayClientTests: XCTestCase {
             .answer(200, #"{"subscriptionId":"sub-2","deviceSecret":"secret-2"}"#),
         ])
         let old = RelayCredentials(subscriptionId: "sub-1", deviceSecret: "stale")
-        let credentials = try await RelayClient(transport: transport).sync(registration(), credentials: old)
+        let credentials = try await RelayClient(transport: transport).sync(registration(), credentials: old).credentials
         XCTAssertEqual(credentials, RelayCredentials(subscriptionId: "sub-2", deviceSecret: "secret-2"))
         XCTAssertEqual(transport.requests.count, 2)
         let retry = try json(transport.requests[1])
         XCTAssertNil(retry["subscriptionId"])
         XCTAssertEqual(retry["nightscoutToken"] as? String, "fixture-token", "a new subscription needs the token")
         XCTAssertNil(transport.requests[1].value(forHTTPHeaderField: "x-device-secret"))
+    }
+
+    func testTheRegisterAnswerSaysWhetherTheReviewIsOn() async throws {
+        let old = RelayCredentials(subscriptionId: "sub-1", deviceSecret: "secret-1")
+        // (the answer, with credentials or as a new subscription, the review on)
+        let cases: [(String, RelayCredentials?, Bool)] = [
+            (#"{"subscriptionId":"sub-1","deviceSecret":"secret-1","reviewOn":true}"#, nil, true),
+            (#"{"subscriptionId":"sub-1","deviceSecret":"secret-1","reviewOn":false}"#, nil, false),
+            (#"{"subscriptionId":"sub-1","deviceSecret":"secret-1"}"#, nil, false),
+            (#"{"subscriptionId":"sub-1","reviewOn":true}"#, old, true),
+            (#"{"subscriptionId":"sub-1","reviewOn":false}"#, old, false),
+            (#"{"subscriptionId":"sub-1"}"#, old, false),
+            // Anything but a boolean is no, and the registration still stands.
+            (#"{"subscriptionId":"sub-1","reviewOn":null}"#, old, false),
+            (#"{"subscriptionId":"sub-1","reviewOn":"yes"}"#, old, false),
+        ]
+        for (answer, credentials, expected) in cases {
+            let client = RelayClient(transport: ScriptedTransport([.answer(200, answer)]))
+            let registered = try await client.sync(registration(), credentials: credentials)
+            XCTAssertEqual(registered.reviewOn, expected, answer)
+            XCTAssertEqual(registered.credentials, old, answer)
+        }
+    }
+
+    func testAPhoneThatRegistersAgainGetsTheNewAnswer() async throws {
+        let transport = ScriptedTransport([
+            .answer(401, #"{"error":"bad-device-secret"}"#),
+            .answer(200, #"{"subscriptionId":"sub-2","deviceSecret":"secret-2","reviewOn":true}"#),
+        ])
+        let stale = RelayCredentials(subscriptionId: "sub-1", deviceSecret: "stale")
+        let registered = try await RelayClient(transport: transport).sync(registration(), credentials: stale)
+        XCTAssertEqual(registered, RelayRegistered(credentials: RelayCredentials(subscriptionId: "sub-2", deviceSecret: "secret-2"), reviewOn: true))
     }
 
     func testLiveActivityOffSendsNoActivityTokens() throws {
