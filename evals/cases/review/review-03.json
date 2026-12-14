@@ -1,0 +1,11 @@
+{
+  "locale": "da",
+  "id": "review-03",
+  "kind": "review",
+  "description": "Lows and highs in the same block in the afternoon: no proposal for more insulin, whatever else.",
+  "fortnight": "mixed-afternoon",
+  "expect": {
+    "less": "allowed",
+    "more": "none"
+  }
+}

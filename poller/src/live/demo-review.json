@@ -1,0 +1,26 @@
+{
+  "da": {
+    "observations": [
+      "Glukosen er i målet 78 % af tiden over de 14 dage.",
+      "Mellem 03:00 og 06:00 er der lave værdier på 5 af de 14 dage.",
+      "Efter morgenmaden ligger glukosen højt frem til middag på de fleste dage."
+    ],
+    "nightReason": "Lave værdier på 5 af de 14 dage mellem 03:00 og 06:00, på nætter uden bolus om aftenen.",
+    "breakfastReason": "Tre timer efter morgenmaden ligger glukosen stadig over målet, og der er ingen lave værdier om formiddagen.",
+    "other": [
+      "Det er opdigtede tal: sådan ser en gennemgang ud, når appen følger et rigtigt Nightscout."
+    ]
+  },
+  "en": {
+    "observations": [
+      "The glucose is in the target 78 % of the time over the 14 days.",
+      "Between 03:00 and 06:00 there are low values on 5 of the 14 days.",
+      "After breakfast the glucose stays high until noon on most days."
+    ],
+    "nightReason": "Low values on 5 of the 14 days between 03:00 and 06:00, on nights with no bolus in the evening.",
+    "breakfastReason": "Three hours after breakfast the glucose is still above the target, and there are no low values in the morning.",
+    "other": [
+      "These are made-up figures: this is what a review looks like when the app follows a real Nightscout."
+    ]
+  }
+}

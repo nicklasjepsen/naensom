@@ -27,7 +27,8 @@ cheap, a wrong close is not.
   worked out, bolus advice; pump control; anything that shows glucose to a viewer): label `wontfix`
   and comment with the one paragraph from `CONTRIBUTING.md` on why, kindly. Do not close; the owner
   closes. A request to show more of what the pump reports is not out of scope by the rule: treat it
-  as a feature idea.
+  as a feature idea. A request about the advisory review in the iPhone app (its bounds, more
+  settings, who gets it) touches a hard rule: `needs-owner`, and promise nothing.
 - **security**: looks like a vulnerability report (auth bypass, token leak, data exposure). Label
   `security` and `needs-owner`. Do not discuss details in the comment; thank them and say the owner
   will follow up. Never paste the report anywhere else.

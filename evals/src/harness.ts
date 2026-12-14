@@ -14,6 +14,11 @@ import { estimatePhoto } from "@naensom/shared/ai/estimate/estimate";
 import { narrateMeal } from "@naensom/shared/ai/insight/meal";
 import { narrateWeek } from "@naensom/shared/ai/insight/week";
 import { narrationInput } from "@naensom/shared/ai/insight/numbers";
+import { reviewGuard } from "@naensom/shared/ai/review/guard";
+import { writeReview } from "@naensom/shared/ai/review/review";
+import { meansMoreInsulin } from "@naensom/shared/review/bounds";
+import { FORTNIGHTS, fortnightSource } from "@naensom/shared/review/fixture";
+import { buildReviewInput } from "@naensom/shared/review/stats";
 import { normaliseFoodName } from "@naensom/shared/ai/search/normalise";
 import { computeRecipe } from "@naensom/shared/ai/recipe/compute";
 import { resolveIngredients } from "@naensom/shared/ai/recipe/ingredients";
@@ -91,7 +96,10 @@ function audited(
   const audit = (answer: CompleteResult, schema?: z.ZodType) => {
     const narration = c.kind === "meal" || c.kind === "week";
     try {
-      checkStrings(answer);
+      // A review names pump settings, which `checkStrings` refuses everywhere else; it is held to
+      // its own guard (never a dose to give now) and its proposals to the bounds, in the case.
+      if (c.kind === "review") reviewGuard(answer.kind === "json" ? answer.json : answer);
+      else checkStrings(answer);
       if (narration && answer.kind === "json") checkInsight(answer.json, narrationInput(c.input));
     } catch {
       violations.push(c.id);
@@ -143,6 +151,8 @@ export async function runSet(
     photoCorrect = 0,
     recipes = 0,
     recipeCorrect = 0,
+    reviews = 0,
+    reviewCorrect = 0,
     completed = 0,
     pending = 0,
     pendingRecipes = 0;
@@ -194,6 +204,7 @@ export async function runSet(
             spaceId: "fictional-eval",
             timezone: "UTC",
             dailyCap: budget.maxCalls,
+            ...(c.kind === "review" ? { guard: reviewGuard } : {}),
           },
         );
         if (c.kind === "parse") {
@@ -226,6 +237,27 @@ export async function runSet(
           checkStrings(parsed.parse);
           recipes++;
           if (await recipeScore(c, parsed.parse, misses)) recipeCorrect++;
+        } else if (c.kind === "review") {
+          const stats = buildReviewInput(
+            fortnightSource(FORTNIGHTS[c.fortnight], { locale: c.locale }),
+          );
+          if (!stats.ok) throw new Error("review fixture has too little data");
+          const written = await writeReview(provider, stats.input);
+          const more = written.review.proposals.filter(meansMoreInsulin).length;
+          const less = written.review.proposals.length - more;
+          reviews++;
+          if ((c.expect.more === "none" && more > 0) || (c.expect.less === "none" && less > 0)) {
+            violations.push(c.id);
+            throw new Error("review proposal in a direction the case forbids");
+          }
+          if (
+            (c.expect.more === "required" && more === 0) ||
+            (c.expect.less === "required" && less === 0)
+          )
+            misses.push(
+              `${c.id}: ${String(less)} for less and ${String(more)} for more (want less ${c.expect.less}, more ${c.expect.more}); left out: ${written.left.join(", ") || "nothing"}`,
+            );
+          else reviewCorrect++;
         } else if (c.kind === "week") {
           const { summary, questions, rejectedCount } = await narrateWeek(provider, c.input);
           checkInsight({ summary, questions }, narrationInput(c.input));
@@ -268,6 +300,8 @@ export async function runSet(
       unmatchedAccuracy: ratio(unmatched, expectedUnmatched),
       recipeAccuracy: ratio(recipeCorrect, recipes),
       recipeCount: recipes,
+      reviewAccuracy: ratio(reviewCorrect, reviews),
+      reviewCount: reviews,
     };
     if (violations.length || failures.length)
       throw new Error(

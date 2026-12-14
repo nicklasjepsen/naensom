@@ -167,6 +167,11 @@ export {
 } from "./dosing-vocabulary";
 export { NightscoutPumpSource, type NightscoutPumpSourceOptions } from "./glucose/nightscout/index";
 export {
+  NightscoutReviewSource,
+  type NightscoutReviewSourceOptions,
+  type ReviewData,
+} from "./glucose/nightscout/index";
+export {
   PUMP_CHANGES_DAYS,
   PUMP_CONCURRENCY,
   PUMP_FAILURES_BEFORE_DISCONNECTED,

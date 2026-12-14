@@ -4,7 +4,7 @@
     "privacyLink": "Privatliv",
     "supportLink": "Hjælp",
     "sourceLink": "Kildekoden",
-    "updated": "Senest opdateret 9. november 2026.",
+    "updated": "Senest opdateret 14. december 2026.",
     "controllerFallback": "den, der driver serveren (skriv til adressen herunder)"
   },
   "follow": {
@@ -36,6 +36,7 @@
           "Appen henter målingerne direkte fra din Nightscout-side.",
           "For at Live Activity og påmindelser kan holdes opdateret, mens appen er lukket, læser Nænsoms server den nyeste måling og sender den til din telefon gennem Apple.",
           "Serveren gemmer ingen målinger. Den husker kun, hvornår den nyeste måling blev taget.",
+          "Beder du selv om en gennemgang i appen, regner serveren tal ud af de seneste 14 dage og sender tallene til en AI-tjeneste. Ellers sker det ikke.",
           "Ingen sporing, ingen analyseværktøjer, ingen reklamer, og vi sælger ingen data.",
           "»Fjern denne telefon« i appens indstillinger sletter serverens kopi med det samme."
         ]
@@ -65,6 +66,16 @@
         ]
       },
       {
+        "heading": "Gennemgangen",
+        "body": [
+          "Følger du en side, hvor det er slået til, har appen en knap, der hedder Gennemgang. Den gør kun noget, når du selv beder om en gennemgang, og første gang spørger appen, om det er i orden.",
+          "Så læser Nænsoms server de seneste 14 dage fra jeres Nightscout-side: målingerne, det, pumpen har registreret, og pumpens indstillinger. Serveren regner tal ud af dem, fx hvor stor en del af tiden der er i målet på forskellige tider af døgnet.",
+          "De udregnede tal og pumpens indstillinger bliver sendt til den AI-tjeneste, serveren er sat op med, og den skriver gennemgangen. Tjenesten får ingen enkelte målinger, intet navn, ingen adresse og intet token. Den kan ligge uden for EU. Skriv til adressen herunder, hvis du vil vide, hvilken tjeneste det er.",
+          "Serveren gemmer hverken tallene eller gennemgangen. For at holde loftet på tre gennemgange om dagen gemmer den én linje pr. gennemgang i 7 dage: postens tilfældige id, sidens værtsnavn, tidspunktet, og om det lykkedes. Gennemgangen ligger kun på din telefon, og »Fjern denne telefon« sletter den."
+        ],
+        "list": []
+      },
+      {
         "heading": "Det gemmer vi ikke",
         "body": [
           "Serveren gemmer ingen målinger og ingen historik. Den kender ikke dit navn, din e-mail, dit telefonnummer eller hvor du er, og posten hører ikke til en Nænsom-konto. Din IP-adresse bruges et øjeblik i hukommelsen til at begrænse antallet af forespørgsler og bliver ikke gemt."
@@ -82,7 +93,7 @@
       {
         "heading": "Hvor det kører",
         "body": [
-          "Serveren kører i Microsoft Azure i EU: i regionen West Europe (Nederlandene), og databasen ligger i regionen Sweden Central (Sverige). Bortset fra det, Apple får som beskrevet ovenfor, forlader oplysningerne ikke EU."
+          "Serveren kører i Microsoft Azure i EU: i regionen West Europe (Nederlandene), og databasen ligger i regionen Sweden Central (Sverige). Bortset fra det, Apple får som beskrevet ovenfor, og de udregnede tal, AI-tjenesten får, når du beder om en gennemgang, forlader oplysningerne ikke EU."
         ],
         "list": []
       },
@@ -112,14 +123,14 @@
       {
         "heading": "Ingen sporing",
         "body": [
-          "Nænsom bruger ingen analyseværktøjer, ingen reklamer og ingen sporing på tværs af apps og hjemmesider. Oplysningerne bliver ikke solgt og ikke delt med andre end Microsoft, som driver serveren, og Apple, som bringer opdateringerne ud. Disse sider kører ingen scripts og bruger ingen sporingscookies."
+          "Nænsom bruger ingen analyseværktøjer, ingen reklamer og ingen sporing på tværs af apps og hjemmesider. Oplysningerne bliver ikke solgt og ikke delt med andre end Microsoft, som driver serveren, Apple, som bringer opdateringerne ud, og AI-tjenesten, når du beder om en gennemgang (se »Gennemgangen«). Disse sider kører ingen scripts og bruger ingen sporingscookies."
         ],
         "list": []
       },
       {
-        "heading": "Ikke medicinsk udstyr",
+        "heading": "Ikke godkendt som medicinsk udstyr",
         "body": [
-          "Nænsom er ikke medicinsk udstyr og træffer ingen beslutninger om behandling. Den viser data fra din egen Nightscout-side. Behold CGM-appen og dens alarmer. Nænsom viser blodsukkeret; den overvåger det ikke."
+          "Nænsom er ikke godkendt som medicinsk udstyr og træffer ingen beslutninger om behandling. Den viser data fra din egen Nightscout-side. En gennemgang er lavet af en AI-model og kan tage fejl: den er noget at tage med til jeres diabetesteam, ikke en anvisning. Behold CGM-appen og dens alarmer. Nænsom viser blodsukkeret; den overvåger det ikke."
         ],
         "list": []
       },
@@ -197,9 +208,19 @@
         "list": []
       },
       {
+        "heading": "Gennemgang",
+        "body": [
+          "Følger du en side, hvor gennemgangen er slået til, er der en rund knap med et forstørrelsesglas ved siden af kalenderknappen. Her kan du bede om en gennemgang af de seneste 14 dage. Det kan tage et minut eller to, så lad appen være åben imens. Der er tre gennemgange om dagen.",
+          "Gennemgangen fortæller, hvad tallene viser, og kan pege på ændringer i pumpens indstillinger, som I kan gå igennem med jeres diabetesteam. Den er lavet af en AI-model og kan tage fejl, så ændr ikke noget på pumpen ud fra den alene. Nænsom ændrer aldrig selv noget på pumpen.",
+          "Tjek, at værdierne under »I dag« passer med pumpen. De er læst fra Nightscout-siden og kan være bagud.",
+          "Står der, at der endnu ikke er 14 dage med nok målinger, mangler der målinger i for meget af tiden. Står der, at pumpens indstillinger ikke ligger på siden, sender pumpens uploader dem ikke til Nightscout."
+        ],
+        "list": []
+      },
+      {
         "heading": "Vigtigt",
         "body": [
-          "Behold CGM-appen og dens alarmer. Nænsom viser blodsukkeret; den overvåger det ikke. Nænsom er ikke medicinsk udstyr og træffer ingen beslutninger om behandling. Er du i tvivl om noget i behandlingen, så spørg jeres diabetesteam."
+          "Behold CGM-appen og dens alarmer. Nænsom viser blodsukkeret; den overvåger det ikke. Nænsom er ikke godkendt som medicinsk udstyr og træffer ingen beslutninger om behandling. Er du i tvivl om noget i behandlingen, så spørg jeres diabetesteam."
         ],
         "list": []
       },

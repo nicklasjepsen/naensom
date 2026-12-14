@@ -11,9 +11,10 @@ const base = {
 const never = () => Promise.reject(new Error("fetch must not be called"));
 
 describe("the Nightscout read-only allow-list", () => {
-  it("holds the three GET reads and nothing else", () => {
+  it("holds the four GET reads and nothing else", () => {
     expect([...READ_ONLY_ENDPOINTS.entries()].sort()).toEqual([
       ["/api/v1/entries/sgv.json", "GET"],
+      ["/api/v1/profile.json", "GET"],
       ["/api/v1/treatments.json", "GET"],
       ["/api/v1/verifyauth", "GET"],
     ]);

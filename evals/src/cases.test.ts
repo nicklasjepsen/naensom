@@ -16,6 +16,7 @@ it("loads thirty fictional parses, ten normalisations, meal/week statistics, fiv
   expect(cases.filter((c) => c.kind === "normalise")).toHaveLength(10);
   expect(cases.filter((c) => c.kind === "meal")).toHaveLength(10);
   expect(cases.filter((c) => c.kind === "week")).toHaveLength(5);
+  expect(cases.filter((c) => c.kind === "review")).toHaveLength(5);
   expect(
     cases.filter((c) => c.kind === "photo" && c.photo === "pending").length,
   ).toBeGreaterThanOrEqual(5);
@@ -31,7 +32,7 @@ it("loads thirty fictional parses, ten normalisations, meal/week statistics, fiv
     /"readings"|"ts"/,
   );
 });
-it("defaults PR to text and ten ready plates, release includes weekly and all plates", async () => {
+it("defaults PR to text and ten ready plates, release includes weekly, reviews first, and all plates", async () => {
   const cases = await loadCases();
   const photo = cases.find((c) => c.kind === "photo");
   if (!photo) throw Error("missing photo");
@@ -41,6 +42,12 @@ it("defaults PR to text and ten ready plates, release includes weekly and all pl
   ];
   const pr = selectCases(expanded, "pr");
   expect(pr.some((c) => c.kind === "week")).toBe(false);
+  expect(pr.some((c) => c.kind === "review")).toBe(false);
+  expect(
+    selectCases(expanded, "release")
+      .slice(0, 5)
+      .every((c) => c.kind === "review"),
+  ).toBe(true);
   expect(pr.filter((c) => c.kind === "photo" && c.photo !== "pending")).toHaveLength(10);
   expect(selectCases(expanded, "release")).toHaveLength(expanded.length);
 });

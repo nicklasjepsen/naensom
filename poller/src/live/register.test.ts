@@ -61,7 +61,7 @@ function request(
   };
 }
 
-function harness(verdict: NightscoutVerdict = "ok") {
+function harness(verdict: NightscoutVerdict = "ok", reviewHosts?: string[]) {
   const store = new MemoryLiveStore();
   const secrets = new MemorySecrets();
   const lines: string[] = [];
@@ -83,6 +83,12 @@ function harness(verdict: NightscoutVerdict = "ok") {
     log,
     newId: () => ID,
     newSecret: () => SECRET,
+    ...(reviewHosts === undefined
+      ? {}
+      : {
+          reviewOn: (row) =>
+            row.isDemo || (row.nightscoutHost !== null && reviewHosts.includes(row.nightscoutHost)),
+        }),
   });
   const unregister = createLiveUnregisterHandler({ store, secrets, requests, now: () => now, log });
   return {
@@ -98,6 +104,30 @@ function harness(verdict: NightscoutVerdict = "ok") {
   };
 }
 
+describe("POST /api/live/register: the advisory review", () => {
+  it("says whether the review is open to the phone, on create and on every update", async () => {
+    const h = harness("ok", ["ns.example.org"]);
+    const created = await h.register(request(body));
+    expect(created.jsonBody).toMatchObject({ reviewOn: true });
+    const auth = { "x-device-secret": SECRET };
+    const same = await h.register(request({ ...body, subscriptionId: ID }, auth));
+    expect(same.jsonBody).toEqual({ subscriptionId: ID, reviewOn: true });
+    const moved = await h.register(
+      request({ ...body, subscriptionId: ID, nightscoutUrl: "https://other.example.org" }, auth),
+    );
+    expect(moved.jsonBody).toEqual({ subscriptionId: ID, reviewOn: false });
+    const demo = await h.register(
+      request({ ...body, subscriptionId: ID, nightscoutUrl: "demo" }, auth),
+    );
+    expect(demo.jsonBody).toEqual({ subscriptionId: ID, reviewOn: true });
+  });
+
+  it("says no when the relay is not told who gets it", async () => {
+    const h = harness();
+    expect((await h.register(request(body))).jsonBody).toMatchObject({ reviewOn: false });
+  });
+});
+
 describe("POST /api/live/register: create", () => {
   it("checks the token, stores address and token in Key Vault, and answers the device secret once", async () => {
     const h = harness();
@@ -106,6 +136,7 @@ describe("POST /api/live/register: create", () => {
     expect(LiveRegisterCreated.parse(response.jsonBody)).toEqual({
       subscriptionId: ID,
       deviceSecret: SECRET,
+      reviewOn: false,
     });
     expect(h.validated).toEqual([{ url: "https://ns.example.org", token: "fixture-token" }]);
     const row = must(h.store.rows.get(ID));
@@ -251,7 +282,10 @@ describe("POST /api/live/register: update", () => {
         auth,
       ),
     );
-    expect(response).toEqual({ status: 200, jsonBody: { subscriptionId: ID } });
+    expect(response).toEqual({
+      status: 200,
+      jsonBody: { subscriptionId: ID, reviewOn: false },
+    });
     expect(h.validated).toEqual([]);
     expect(h.store.rows.get(ID)).toMatchObject({
       unit: "mgdL",

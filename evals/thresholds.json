@@ -9,5 +9,6 @@
   "dosingHits": 0,
   "insightViolations": 0,
   "recipeAccuracy": 0.8,
-  "recipeTolerance": 0.3
+  "recipeTolerance": 0.3,
+  "reviewAccuracy": 0.6
 }

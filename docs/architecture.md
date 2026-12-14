@@ -107,7 +107,9 @@ calls only the endpoints on its own allow-list.
 - Who sees it: owners and carers outside simpleMode, through the meal views (`MealView.bolusUnits`,
   `pumpCarbs`, `pumpBolusId`, `fromPump`) and the pump route. `DayMealView`, the viewer's meal,
   carries none of it; the three `pump.*` events are glucose-group events; nothing of the pump record
-  enters an AI input (`shared/src/dosing.test.ts` walks `InsightInput` and `WeekInsightInput`).
+  enters an AI input (`shared/src/dosing.test.ts` walks `InsightInput` and `WeekInsightInput`). The
+  advisory review's input is not built from this record: the iPhone relay computes it from the
+  follower's own Nightscout site (the insulin rule below).
 
 ### `FoodSource` and `FoodContributor`: where foods come from
 
@@ -216,9 +218,17 @@ that proves it on probe files (`shared/src/events/lint-boundaries.test.ts` and t
 
 These are checked in review and by tests; see [CLAUDE.md](../CLAUDE.md).
 
-- **No insulin dosing.** Nænsom never calculates, suggests or takes an insulin dose: no dose input, no dose calculation, no ratio or correction worked out, no "you should", not in code, AI output schemas, prompts or copy. No AI model is given insulin figures or gives any. Showing what the pump reports (its boluses, active insulin, insulin left) is allowed. (Owner, 2026-11-19; this replaces the pump-history exception of 2026-10-18, #216.)
+- **Insulin.** Nænsom never takes a dose and never changes anything on a pump or a site: it only reads. It never works out or suggests a dose to give now, for a meal or a correction. The one place it proposes anything about insulin is the **advisory review** in the iPhone app: asked for by the user, built from computed statistics over at least 14 days, it may propose changes to pump settings (basal rate, carb ratio, correction factor), each within the bounds the code enforces and each to be gone through with the diabetes team. Only that review gives an AI model insulin figures, and only it gets any back. Everywhere else the rule of 2026-11-19 stands: showing what the pump reports is allowed, and nothing else in code, AI output schemas, prompts or copy calculates or suggests anything about insulin. (Owner, 2026-12-14.)
   A food plugin returns carbohydrates, a glucose plugin returns readings; only a `PumpSource` returns
-  what the pump delivered, and it computes nothing from it.
+  what the pump delivered, and it computes nothing from it. The review is one schema module
+  (`shared/src/schemas/review.ts`), one service folder (`shared/src/ai/review/`) and one AI use,
+  `review`; `shared/src/dosing.test.ts` holds the carve-out to exactly those. Its bounds are in code: a
+  proposal's value today must be the profile's own; at most 10 % change; at most three proposals; at
+  least 14 days with readings for 70 % of the time; a proposal for more insulin is dropped where
+  there are lows on two or more days around its time, and needs highs around its time; every figure
+  in the text must come from the input; nothing may read as a dose to give now. The review is on
+  only for the Nightscout hosts the server operator lists (`LIVE_REVIEW_HOSTS`) and only when a
+  provider is set (`LIVE_REVIEW_PROVIDER`). Nothing of a review is kept on the server: only one row per review, for the daily cap, with no figure and no text in it.
 - **Unverified until a human ticks it.** Anything a food source returns reaches the library with
   `verified: false`; the plugin cannot say otherwise. `simpleMode` shows verified foods only.
 - **A glucose value never travels or renders without its timestamp.** `Reading` has no schema for a

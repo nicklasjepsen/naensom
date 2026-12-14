@@ -83,11 +83,19 @@ export type LiveRegisterRequest = z.infer<typeof LiveRegisterRequest>;
 export const LiveRegisterCreated = z.strictObject({
   subscriptionId: LiveSubscriptionId,
   deviceSecret: z.string().min(32),
+  /**
+   * Whether the advisory review is open to this phone (schemas/review.ts): the app shows its
+   * button only then. A relay from before the review leaves it out, which reads as no.
+   */
+  reviewOn: z.boolean().optional(),
 });
 export type LiveRegisterCreated = z.infer<typeof LiveRegisterCreated>;
 
 /** 200 on update. */
-export const LiveRegisterUpdated = z.strictObject({ subscriptionId: LiveSubscriptionId });
+export const LiveRegisterUpdated = z.strictObject({
+  subscriptionId: LiveSubscriptionId,
+  reviewOn: z.boolean().optional(),
+});
 export type LiveRegisterUpdated = z.infer<typeof LiveRegisterUpdated>;
 
 export const LiveRegisterErrorCode = z.enum([

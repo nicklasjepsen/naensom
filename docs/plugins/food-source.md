@@ -25,9 +25,8 @@ flow are the app's.
   unique and stable inside your source (`usda:170393`), `carbsPer100g` to one decimal (or portions),
   and optionally a `barcode` and `portions`. A candidate has no `verified` field. Whatever you return
   reaches the library with `verified: false` until a person ticks it; do not try to mark it.
-- A source returns carbohydrates and names. Nothing about insulin, ever: Nænsom never computes,
-  suggests or lets anyone enter it, and the one place it shows what a pump delivered (pump
-  history) is nowhere near a food source.
+- A source returns carbohydrates and names. Nothing about insulin, ever: what Nænsom shows of a pump's
+  record, and the advisory review in the iPhone app, are nowhere near a food source.
 
 ## The steps
 
@@ -46,11 +45,15 @@ flow are the app's.
 3. **Append one registry line** to `shared/src/food/registry.ts`:
 
    ```ts
-   registerFoodSource("usda", (env) => new UsdaSource({ fetch: globalThis.fetch, version: env.APP_VERSION ?? "dev" }));
+   registerFoodSource(
+     "usda",
+     (env) => new UsdaSource({ fetch: globalThis.fetch, version: env.APP_VERSION ?? "dev" }),
+   );
    ```
 
    This is the only place the real `fetch` is handed to a food source. Registering a plugin never
    switches it on.
+
 4. **Read your settings from `env`** in that factory, and add each new name to `.env.example` with an
    empty value or a `<placeholder>`. A test (`shared/src/env-example.test.ts`) fails if a variable the
    code reads is missing from the file, or the file names one nothing reads. A key for the vendor is

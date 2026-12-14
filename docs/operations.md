@@ -451,8 +451,9 @@ API so the earlier release assertions retain their original data.
 
 What the pump delivered, imported read-only and shown as pump history: the time and delivered units
 of each bolus the pump recorded, shown to owners and carers outside simpleMode, never to a viewer,
-never to an AI model. Nænsom never calculates, suggests or takes an insulin dose; the pump record
-changes none of that. Migration `0006_pump` adds the `PumpBolus` table, the four pump columns on
+never to an AI model. Nænsom never takes a dose and never works out or suggests a dose to give
+now; the pump record changes none of that. (The advisory review in the iPhone app does not read this
+record: see "Advisory review" below.) Migration `0006_pump` adds the `PumpBolus` table, the four pump columns on
 `Space` (`pumpSource`, `pumpStatus`, `pumpFailures`, `lastPumpAt`) and `Meal.pumpBolusId` and
 `Meal.source`.
 
@@ -609,6 +610,45 @@ only `alertsOn` and would send both reminders to a phone that has turned one of 
   delete that fails twice logs `live.secret-delete-failed`; the run in minute 0 of each hour then
   deletes every `live-<id>` older than an hour without a row and logs `live.secret-orphan-removed`.
   Repeated `live.secret-sweep-failed` lines mean the identity cannot list or delete secrets.
+
+## Advisory review (iPhone)
+
+The iPhone app's **Gennemgang** button asks the poller's `live-review` function for a review of the
+last 14 days (`poller/README.md`, "Advisory review"). It is the one place Nænsom proposes anything
+about insulin: changes to pump settings, inside bounds the code enforces, for the family to go
+through with the diabetes team. It writes nothing to a pump or a site.
+
+- **It is off until you turn it on.** Two app settings on the Function App, set by hand (they
+  survive a release: `appsettings.bicep` merges the live settings):
+  `LIVE_REVIEW_PROVIDER` (`anthropic` or `azure-openai`; the provider must already be set up for the
+  poller, see "AI foundation") and `LIVE_REVIEW_HOSTS` (the Nightscout host names it is open to,
+  comma-separated, exactly as `LiveSubscription.nightscoutHost` holds them). With the provider
+  unset nobody sees the button. With a provider and no hosts, only the demo does, and the demo's
+  review is made up: no site read, no model call.
+- **Turning it off.** Delete `LIVE_REVIEW_PROVIDER` and restart the Function App. The app hides the
+  button the next time it registers (at launch and on every return to the foreground); a request
+  from a phone that has not noticed yet gets `404 off`.
+- **Release order.** The server first, then the app. An app build with the button needs the poller
+  release with migration `0013_live_review` (the `LiveReviewCall` table) and the `reviewOn` field in
+  the register answer; an older relay leaves the field out, which the app reads as off.
+- **Before the first real review.** Run `pnpm --filter ./poller review-figures` against the site
+  (`poller/README.md`, "Review figures") and hold the figures against the pump's own report for the
+  same fortnight: time in target, the programmed basal, the carb ratios and correction factors per
+  time of day. A profile on the site that is behind the pump makes every proposal start from the
+  wrong value; the app shows the value "today" beside each proposal for that reason.
+- **Is it working?** `live.review` in App Insights with `code` `ok` and `count` (proposals kept),
+  or `too-little-data` / `no-profile`. `live.review-unread` is a site that refused or could not be
+  reached, `live.review-failed` a model call that failed (`ai-unavailable`, `ai-rejected`,
+  `cap-reached`), `live.review-denied` a wrong device secret. No line carries a figure, a setting
+  or a word of a review.
+- **What it costs.** One model call a review, two when the first answer had to be thrown away, on
+  the provider's insight model. The cap is three reviews per phone and six per Nightscout host in a
+  UTC day; `LiveReviewCall` holds one row per review (subscription id, host, provider, model,
+  outcome, time) for seven days and nothing else.
+- **What is not checked yet.** The review's evals run on recorded answers on every push and against
+  the live model only at release scope. Before turning the review on for a real site, look at a
+  release run's `live evals (release)` line: it must include the five `review-` cases without a
+  miss.
 
 ## Symptoms, food categories and the meal symbol (v0.6.0)
 

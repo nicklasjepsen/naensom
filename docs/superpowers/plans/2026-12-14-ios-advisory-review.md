@@ -1,6 +1,6 @@
 # Nænsom for iPhone — an advisory review of past data, with AI
 
-**Status:** **Draft, not approved.** Drafted 2026-12-14 from the owner's request the same day: "as a user I want to be able to request an advisory review of the past data; should we adjust insulin, should we make any other changes. That request should use AI on the backend to analyze the NS data." The owner's decisions so far are in §0. §12 lists what only the owner can answer; nothing here is built before he approves the plan and the new wording of the hard rule (§2).
+**Status:** **Approved 2026-12-14** by the owner ("go for the advisory now"), as drafted, with the proposed answers to §12 standing as defaults until he says otherwise. Built on `main` the same day (server, app, evals, docs); not released, and off until the server operator sets `LIVE_REVIEW_PROVIDER` and `LIVE_REVIEW_HOSTS`. Drafted from the owner's request: "as a user I want to be able to request an advisory review of the past data; should we adjust insulin, should we make any other changes. That request should use AI on the backend to analyze the NS data." The owner's decisions are in §0; §13 says where the build differs from this text and what is still unchecked.
 
 **Tags:** server part in a `vX.Y.Z` release, app part in a TestFlight build after it · **Builds on:** the push relay (`poller/src/live/`), the AI plumbing (`shared/src/ai/`, `CappedAiProvider`), the Nightscout reader (`shared/src/glucose/nightscout/`), the iPhone app's day view (`ios/App/DayHistoryView.swift`, `DayHistory.swift`) · **Spec:** `CLAUDE.md` hard rules, which this plan changes.
 
@@ -131,3 +131,27 @@ Each stage ends with something the owner can look at.
 5. **The App Store** (§7): the app's public text has to change before a build with the review goes to App Review. Is the review to be in the App Store build at all, or TestFlight only for now?
 6. **The provider.** The review sends computed figures and pump settings to the AI provider the relay is set up with (Anthropic today). OK?
 7. **Your site.** May stage 1 read your Nightscout site with the read-only token, to see the profile's shape and print the figures?
+
+## 13. As built (2026-12-14)
+
+Where the code differs from the sections above, the code is right and this list says how.
+
+- **A proposal names a profile segment, not a block** (§4). A pump setting changes at the times the profile has, not every three hours, so a proposal carries `setting` and `from` (the segment's start); the code fills in `to` and checks `current` against the profile. The evidence for it is read from the three-hour blocks the segment covers and the block after.
+- **Evidence for the direction** (§4, new). More insulin needs a block around the segment that is above the target 30 % of the time or more (`REVIEW_HIGH_PCT`); less insulin needs one with lows on two or more days. Without it the proposal is dropped as `no-evidence`.
+- **No `evidence` references in the answer** (§4). The model writes a `reason` in words; every figure in it must be one from the input or one of the two values.
+- **Steps.** Basal 0.005 below 0.5 units an hour, else 0.01; carb ratio 0.1 below 10, else 1; correction factor 0.1 in mmol/L, 1 in mg/dL. These are assumptions about the pump, not read from it.
+- **A change is said only in a proposal** (§4, new). Any sentence that speaks of changing a setting is left out, and a proposal whose reason does is dropped: a proposal's own fields say its change, its reason gives the figures. The values of a dropped proposal are not figures the rest of the text may use; otherwise a change the bounds refused could still be read on the phone. An amount of units written in words, and a dose beside a word for this moment, are refused like one in digits.
+- **The profile in use** (§3, new). The values a proposal starts from are the newest profile document's default profile, unless a profile switch in force names another; when the reader cannot tell which is in use it gives none and the review answers `no-profile`.
+- **One retry.** The model is asked once more when the first answer had a sentence thrown away, left no observation, or was refused whole; never a third time.
+- **Two caps** (§5): three reviews per phone and six per Nightscout host in a UTC day.
+- **Seven days of data → no model call.** §8 lists it as an eval; the relay answers `too-little-data` before any model is asked, and a unit test covers it.
+- **Stages 1 and 2 without the owner's site** (§10, §12 question 7). The owner was not asked again, so no real site was read. The reader is written from the uploader's source (tconnectsync) and tested on made-up fixtures. `pnpm --filter ./poller review-figures` prints the figures, and with `--ask` a review, for whoever runs it with a token.
+
+Not checked yet:
+
+- No live model has written a review. The evals ran on recorded answers; the five live cases run at release scope.
+- The profile, `Temp Basal` and entry shapes against a real Nightscout site.
+- The delivered-basal figure where the uploader leaves out stretches of zero basal, and what a closed-loop pump's own corrections do to the picture (§11).
+- The app on a real phone, VoiceOver, and a request that takes the full two minutes.
+
+§12 as it stands: 1 approved as worded; 2 and 3 as proposed; 4 the list (`LIVE_REVIEW_HOSTS`), empty until the owner fills it; 5, 6 and 7 still the owner's (`ios/AppStore/checklist.md`, "The advisory review").

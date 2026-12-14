@@ -12,7 +12,8 @@
     "test": "vitest run --passWithNoTests",
     "start": "func start",
     "poll": "tsx src/cli.ts",
-    "push-test": "tsx src/push-test.ts"
+    "push-test": "tsx src/push-test.ts",
+    "review-figures": "tsx src/review-figures.ts"
   },
   "dependencies": {
     "@azure/functions": "4.16.5",

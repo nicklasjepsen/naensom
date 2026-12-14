@@ -1,0 +1,11 @@
+{
+  "locale": "da",
+  "id": "review-05",
+  "kind": "review",
+  "description": "Lows at night and highs after breakfast: the lows come first; more insulin in the morning only beside less at night.",
+  "fortnight": "night-lows-and-breakfast",
+  "expect": {
+    "less": "required",
+    "more": "allowed"
+  }
+}

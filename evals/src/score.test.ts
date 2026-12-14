@@ -92,6 +92,8 @@ it("fails below fixed thresholds and only enforces photo accuracy at twenty eval
     unmatchedAccuracy: 1,
     recipeAccuracy: 0.8,
     recipeCount: 5,
+    reviewAccuracy: 1,
+    reviewCount: 5,
   };
   expect(() => {
     enforceThresholds(scores);
@@ -101,6 +103,12 @@ it("fails below fixed thresholds and only enforces photo accuracy at twenty eval
   }).toThrow("recipeAccuracy");
   expect(() => {
     enforceThresholds({ ...scores, recipeAccuracy: 0, recipeCount: 0 });
+  }).not.toThrow();
+  expect(() => {
+    enforceThresholds({ ...scores, reviewAccuracy: 0.59 });
+  }).toThrow("reviewAccuracy");
+  expect(() => {
+    enforceThresholds({ ...scores, reviewAccuracy: 0, reviewCount: 0 });
   }).not.toThrow();
   expect(() => {
     enforceThresholds({ ...scores, parseRecall: 0.79 });
@@ -133,6 +141,8 @@ it("reports every missed threshold and its score in one failure", () => {
     unmatchedAccuracy: 1,
     recipeAccuracy: 1,
     recipeCount: 1,
+    reviewAccuracy: 1,
+    reviewCount: 0,
   };
   expect(() => {
     enforceThresholds(scores);

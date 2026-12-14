@@ -20,6 +20,11 @@ export interface CappedAiOptions {
   timezone: string;
   now?: () => Date;
   use?: AiUse;
+  /**
+   * Checks an answer in place of `guardOutput`. Only the advisory review passes one (its answer
+   * names pump settings, which `guardOutput` refuses); `lint-boundaries.test.ts` holds it to that.
+   */
+  guard?: (value: unknown) => void;
 }
 
 export class CappedAiProvider implements AiProvider {
@@ -74,10 +79,10 @@ export class CappedAiProvider implements AiProvider {
       if (!schema) throw new HttpError(502, "ai-rejected");
       const parsed = schema.safeParse(result.json);
       if (!parsed.success) throw new HttpError(502, "ai-rejected");
-      guardOutput(parsed.data);
+      (this.options.guard ?? guardOutput)(parsed.data);
       return { ...result, json: parsed.data };
     }
-    guardOutput(result);
+    (this.options.guard ?? guardOutput)(result);
     return result;
   }
   private async attempt<T extends { model: string }>(

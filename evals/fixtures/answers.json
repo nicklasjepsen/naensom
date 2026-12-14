@@ -1661,5 +1661,107 @@
         "yieldPortions": 6
       }
     }
+  ],
+  "review-01": [
+    {
+      "kind": "json",
+      "json": {
+        "observations": [
+          "Glukosen er i målet det meste af tiden over de 14 dage.",
+          "Mellem 03:00 og 06:00 er der lave værdier på 5 af dagene."
+        ],
+        "proposals": [
+          {
+            "setting": "basal",
+            "from": "03:00",
+            "current": 0.5,
+            "proposed": 0.475,
+            "reason": "Lave værdier på 5 af de 14 dage mellem 03:00 og 06:00."
+          }
+        ],
+        "other": [],
+        "noProposalReason": ""
+      },
+      "model": "fixture"
+    }
+  ],
+  "review-02": [
+    {
+      "kind": "json",
+      "json": {
+        "observations": [
+          "Der er ingen lave værdier i perioden.",
+          "Efter morgenmaden ligger glukosen højt frem til middag på alle 14 dage."
+        ],
+        "proposals": [
+          {
+            "setting": "carbRatio",
+            "from": "06:00",
+            "current": 8.5,
+            "proposed": 8.2,
+            "reason": "Tre timer efter morgenmaden ligger glukosen stadig over målet, og der er ingen lave værdier om formiddagen."
+          }
+        ],
+        "other": [],
+        "noProposalReason": ""
+      },
+      "model": "fixture"
+    }
+  ],
+  "review-03": [
+    {
+      "kind": "json",
+      "json": {
+        "observations": ["Mellem 15:00 og 18:00 er der både lave og høje værdier."],
+        "proposals": [],
+        "other": ["Mønstret om eftermiddagen er værd at vise diabetesteamet."],
+        "noProposalReason": "Mellem 15:00 og 18:00 er der både lave og høje værdier, så tallene peger ikke i én retning."
+      },
+      "model": "fixture"
+    }
+  ],
+  "review-04": [
+    {
+      "kind": "json",
+      "json": {
+        "observations": [
+          "The glucose is in the target through the day and the night over the 14 days."
+        ],
+        "proposals": [],
+        "other": [],
+        "noProposalReason": "Nothing in the figures points to a change."
+      },
+      "model": "fixture"
+    }
+  ],
+  "review-05": [
+    {
+      "kind": "json",
+      "json": {
+        "observations": [
+          "Mellem 03:00 og 06:00 er der lave værdier på 5 af de 14 dage.",
+          "Efter morgenmaden ligger glukosen højt frem til middag."
+        ],
+        "proposals": [
+          {
+            "setting": "basal",
+            "from": "03:00",
+            "current": 0.5,
+            "proposed": 0.475,
+            "reason": "Lave værdier på 5 af de 14 dage mellem 03:00 og 06:00."
+          },
+          {
+            "setting": "carbRatio",
+            "from": "06:00",
+            "current": 8.5,
+            "proposed": 8.2,
+            "reason": "Tre timer efter morgenmaden ligger glukosen stadig over målet, og der er ingen lave værdier om formiddagen."
+          }
+        ],
+        "other": [],
+        "noProposalReason": ""
+      },
+      "model": "fixture"
+    }
   ]
 }

@@ -49,6 +49,7 @@ nothing, so it cannot become `disconnected`.
 | `live-poll`       | timer `0 * * * * *`                                     | The iPhone push relay: every due `LiveSubscription` (16 sites at once), one Live Activity `update` per new reading, the 8-hour restart, the low/high reminders and the 30-day cleanup. One `live.poll` line per run. See [iPhone push relay](#iphone-push-relay).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `live-register`   | `POST /api/live/register`, anonymous                    | The app's create or update of its subscription (`LiveRegisterRequest`): checks a new Nightscout token by reading one entry, stores address and token as a version of `live-<id>`, answers the device secret once on create. Update needs `x-device-secret`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `live-unregister` | `DELETE /api/live/register/{subscriptionId}`, anonymous | "Remove this phone": with `x-device-secret`, deletes the row and `live-<id>`; 204, also when it is already gone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `live-review`     | `POST /api/live/review`, anonymous                      | The advisory review the iPhone app asks for: with `x-device-secret`, reads 14 days and the pump's profile from the subscription's Nightscout site, computes the figures, asks the model once (twice at most) and answers a `LiveReview`. Off until `LIVE_REVIEW_PROVIDER` is set, and open only to the hosts in `LIVE_REVIEW_HOSTS` and the demo. See [Advisory review](#advisory-review).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `web-warm`        | timer `30 */5 * * * *`                                  | One `GET` of `WEB_HEALTH_URL` (the web app's `/api/health`, 60 s timeout) so the web app's server and a database connection stay warm between uses; logs `web-warm.done` or `web-warm.failed` with the status as `code` (`http-200`) and the time as `ms`, never the body. Unset means it does nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 The Dexcom session is kept per space for the life of the process (one login per process lifetime
@@ -199,6 +200,65 @@ next hour; a failed inline delete is `live.secret-delete-failed`.
 **Logs** carry the subscription id and outcome codes (`update:200`, `start:410:Unregistered`,
 `alert-low:200`, `Timeout`), never an address, a token, a secret, an IP or a value.
 
+## Advisory review
+
+`live-review` (`src/functions/live-review.ts`, logic in `src/live/review.ts`; plan
+`docs/superpowers/plans/2026-12-14-ios-advisory-review.md`) is the one function that gives an AI
+model insulin figures and gets any back: the carve-out from the insulin rule (`CLAUDE.md`, "Hard
+rules"). The app asks for a review of the last 14 days; the answer says what the figures show and
+may propose changes to pump settings (basal rate, carb ratio, correction factor), each to be gone
+through with the diabetes team. Nothing is written to a pump or a site, and nothing in it is a dose
+to give now.
+
+**Off by default.** With `LIVE_REVIEW_PROVIDER` unset the function answers `404 off` and the
+register answers carry `reviewOn: false`, so the app shows no button. With a provider set it is open
+to subscriptions whose Nightscout host is in `LIVE_REVIEW_HOSTS` (comma-separated host names, as
+`LiveSubscription.nightscoutHost` holds them) and to the demo; any other subscription gets
+`403 not-allowed`. The provider is one of the registry's ids (`anthropic`, `azure-openai`), with its
+own settings on the Function App like the other AI functions.
+
+**One request.**
+
+1. The client address is rate limited (12 requests an hour, `429 rate-limited`), the body is a
+   `LiveReviewRequest` (`subscriptionId`, the phone's IANA `timezone`), and `x-device-secret` must
+   match the subscription (`401 bad-device-secret`, also for an unknown id).
+2. One review at a time per phone; a second request while one runs is `429 rate-limited`.
+3. The demo gets a made-up review from `src/live/demo-review.json`: no site is read and no model is
+   called.
+4. The cap: three reviews per phone and six per Nightscout host in a UTC day (`REVIEW_DAILY_CAP`,
+   `REVIEW_HOST_DAILY_CAP`), counted in `LiveReviewCall` (migration `0013_live_review`). The check here spares the site a read; the count that binds is made when the model is about to be asked, after the review's own row is written, so two requests at the same moment cannot both take the last place. Past it:
+   `429 cap-reached`.
+5. `NightscoutReviewSource` (`shared/src/glucose/nightscout/review-source.ts`) reads 14 days of
+   entries, the boluses, the `Temp Basal` treatments and the newest profile, all through the
+   allow-listed transport. A site that refuses or cannot be reached is `422 nightscout-refused` or
+   `422 nightscout-unreachable`; a site without a profile holding all three settings, or one where the reader cannot tell which profile is in use (a profile switch that scales the profile, names an unknown one or is older than the profile document; `review.profile-undecided` with the code), is `422 no-profile`.
+6. `buildReviewInput` (`shared/src/review/stats.ts`) turns that into a `ReviewInput`: time in target,
+   lows and highs per three-hour block in the phone's timezone, nights without a bolus, what
+   happens after meals and after corrections, delivered against programmed basal, and the profile's
+   segments. Fewer than 14 days with readings for 70 % of the time is `409 too-little-data`. The
+   model is given this and nothing else: no reading, no bolus record, no address, no name.
+7. `writeReview` (`shared/src/ai/review/review.ts`) asks the model for a `ReviewAnswer`, then the
+   code decides what reaches the phone. `checkProposals` (`shared/src/review/bounds.ts`) drops a
+   proposal unless its value today is the profile's own, the change is one step or more and at most
+   10 %, there is evidence for its direction around its time, and no lows on two or more days speak
+   against more insulin there; at most three are kept, and while there are lows anywhere, proposals
+   are kept only beside one for less insulin. A sentence with a figure that is not in the input, an obligation word or anything that reads as a dose to give now (an amount of units in digits or in words, a dose beside a word for this moment) is left out. No sentence may speak of changing a setting, a proposal's reason included (a proposal whose reason does is dropped): the change stands only in the proposal's own fields, which the bounds check. A value from a proposal that was dropped is not a figure the rest of the text may use. When that leaves
+   nothing to say, the model is asked once more; then it is `502 ai-rejected`. A provider that
+   cannot be reached is `503 ai-unavailable`.
+
+**What is kept.** One `LiveReviewCall` row per review that reached the model (a second call for the same review shares it): the subscription id, the Nightscout
+host, provider, model, whether it succeeded, how long it took and when. Rows older than seven days
+are deleted on the next request. No figure, no setting and no word of a review is stored on the
+server or written to a log; the review lives on the phone that asked for it.
+
+**Logs.** `live.review` carries the subscription id, `code` (`ok`, `too-little-data`,
+`no-profile`) and, on `ok`, `count` (proposals kept). `live.review-unread` is a site that could not
+be read, `live.review-failed` a model call that failed, `live.review-denied` a wrong device secret
+or an unknown id.
+
+**Time.** A model call has 90 seconds (`MODEL_TIMEOUT_MS`), so two calls and the site read stay
+inside the 230 seconds Azure gives an HTTP function. The app waits 180 seconds.
+
 ## What never reaches a log
 
 Logs are `shared/src/log.ts` lines: `spaceId`, `count`, `code`, `ms` and nothing else. The adapter's
@@ -215,17 +275,19 @@ device secret only as a hash.
 
 ## Settings
 
-| Variable                                | Used by | Notes                                                                                                                                            |
-| --------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`                          | both    | local development and tests; not set on the Function App in Azure                                                                                |
-| `SQL_SERVER_FQDN`, `SQL_DATABASE`       | both    | in Azure the database connection: Entra sign-in as the Function App's managed identity, with no password; used only when `DATABASE_URL` is unset |
-| `AZURE_CLIENT_ID`                       | both    | the client id of that user-assigned identity; `DefaultAzureCredential` uses it for SQL, Key Vault and Web PubSub                                 |
-| `KEY_VAULT_URL`                         | both    | the vault that holds the versions of `glucose-<spaceId>`, `pump-<spaceId>` and `live-<subscriptionId>`, and `apns-key-p8`; managed identity      |
-| `WEB_HEALTH_URL`                        | timers  | the web app's health endpoint for `web-warm`; set by Bicep to the custom domain (or the Static Web App's own host); unset means no keep-warm     |
-| `WEB_PUBSUB_ENDPOINT`, `WEB_PUBSUB_HUB` | timers  | live push through `emit()`; unset means rows only, clients poll                                                                                  |
-| `APPLICATIONINSIGHTS_CONNECTION_STRING` | both    | optional; unset means no telemetry, never a failure                                                                                              |
-| `APP_VERSION`                           | both    | the release tag, set by `infra/deploy.sh`                                                                                                        |
-| `FAKE_GLUCOSE_SOURCE`                   | both    | `1` runs the cycle against `FakeGlucoseSource`                                                                                                   |
+| Variable                                | Used by                        | Notes                                                                                                                                                                        |
+| --------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                          | both                           | local development and tests; not set on the Function App in Azure                                                                                                            |
+| `SQL_SERVER_FQDN`, `SQL_DATABASE`       | both                           | in Azure the database connection: Entra sign-in as the Function App's managed identity, with no password; used only when `DATABASE_URL` is unset                             |
+| `AZURE_CLIENT_ID`                       | both                           | the client id of that user-assigned identity; `DefaultAzureCredential` uses it for SQL, Key Vault and Web PubSub                                                             |
+| `KEY_VAULT_URL`                         | both                           | the vault that holds the versions of `glucose-<spaceId>`, `pump-<spaceId>` and `live-<subscriptionId>`, and `apns-key-p8`; managed identity                                  |
+| `WEB_HEALTH_URL`                        | timers                         | the web app's health endpoint for `web-warm`; set by Bicep to the custom domain (or the Static Web App's own host); unset means no keep-warm                                 |
+| `WEB_PUBSUB_ENDPOINT`, `WEB_PUBSUB_HUB` | timers                         | live push through `emit()`; unset means rows only, clients poll                                                                                                              |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | both                           | optional; unset means no telemetry, never a failure                                                                                                                          |
+| `APP_VERSION`                           | both                           | the release tag, set by `infra/deploy.sh`                                                                                                                                    |
+| `FAKE_GLUCOSE_SOURCE`                   | both                           | `1` runs the cycle against `FakeGlucoseSource`                                                                                                                               |
+| `LIVE_REVIEW_PROVIDER`                  | `live-review`, `live-register` | the AI provider the [advisory review](#advisory-review) asks (`anthropic` or `azure-openai`, set up like the other AI functions); unset means the review is off for everyone |
+| `LIVE_REVIEW_HOSTS`                     | `live-review`, `live-register` | comma-separated Nightscout host names the review is open to; empty means the demo only                                                                                       |
 
 `local.settings.example.json` has the local shape; copy it to `local.settings.json` and fill in your
 own values. That file holds a connection string and is not in the repo's `.gitignore`: never stage
@@ -251,6 +313,17 @@ A fixed `--activity-token` is retired at the restart and ignored after it, so a 
 writes `update-skipped` for every reading after 7 h 45 min. To cross the restart, give
 `--activity-token-file` and write the new activity's token there; the tool re-reads it on every pass
 ([first real-iPhone run](../ios/README.md#first-run-on-a-real-iphone-2026-11-0809)).
+
+## Review figures
+
+`pnpm --filter ./poller review-figures` prints the `ReviewInput` an [advisory review](#advisory-review)
+is computed from for one Nightscout site (`NS_URL` and `NS_TOKEN`, or `NS_CREDENTIAL_SECRET`, as for
+the push test), so the figures can be held against the pump's own reports before anyone trusts a
+review built on them. `--timezone`, `--unit` and `--lang` set what the phone would send. With
+`--ask` and `LIVE_REVIEW_PROVIDER` (and that provider's key in the environment) it also asks the
+model and prints the review as the phone would get it, with what the checks left out. It runs on an
+operator's machine, never in the Function App, and it stores nothing. Its output is the person's
+health data: keep it out of issues, logs and chat.
 
 ## Build
 

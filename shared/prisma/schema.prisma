@@ -413,3 +413,21 @@ model LiveSubscription {
   @@index([nextCheckAt])
   @@index([lastSeenAt])
 }
+
+/// One row for each advisory review an iPhone asked the relay for (plan
+/// 2026-12-14-ios-advisory-review §5): what the daily cap is counted from, for the phone and for
+/// its Nightscout site. It holds no part of a review and no figure of anyone's data, and rows
+/// older than a week are deleted.
+model LiveReviewCall {
+  id             String   @id @default(cuid())
+  subscriptionId String   @db.NVarChar(64)
+  nightscoutHost String   @db.NVarChar(253)
+  provider       String   @db.NVarChar(20)
+  model          String   @db.NVarChar(80)
+  ok             Boolean
+  ms             Int
+  ts             DateTime @default(now())
+
+  @@index([subscriptionId, ts])
+  @@index([nightscoutHost, ts])
+}

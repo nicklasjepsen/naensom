@@ -6,11 +6,14 @@ the design spec is in `docs/superpowers/specs/2026-10-14-naensom-design.md`.
 
 ## Report
 
-1. **Hard-rule violations**, always, as blocking: insulin dosing in any form (a dose input, a dose
-   calculation, a ratio or correction worked out, a "you should", in code, copy, prompts, schemas or
-   tests; an insulin figure given to or produced by an AI model; showing what the pump reports is
-   allowed and is not a violation; `CLAUDE.md`, hard rules); data from an external source
-   or AI created without `verified: false`; a glucose value without its timestamp or rendered without
+1. **Hard-rule violations**, always, as blocking: a breach of the insulin rule (a dose input, a
+   dose to give now worked out or suggested for a meal or a correction, a "you should", or anything
+   that changes a pump or a site, in code, copy, prompts, schemas or tests; a ratio or correction
+   worked out, or an insulin figure given to or produced by an AI model, anywhere but the advisory
+   review, which is exactly `shared/src/schemas/review.ts`, `shared/src/ai/review/` and the AI use
+   `review`; a review proposal that reaches the phone without the code's checks; showing what the
+   pump reports is allowed and is not a violation; `CLAUDE.md`, hard rules); data from an external
+   source or AI created without `verified: false`; a glucose value without its timestamp or rendered without
    its age; the `viewer` role receiving glucose, or any role check done only in the UI; raw readings
    sent to an AI provider; a write to space data that does not go through `emit()`; a vendor API
    called outside its adapter; a glucose source that sends anything to its provider (an upload, a

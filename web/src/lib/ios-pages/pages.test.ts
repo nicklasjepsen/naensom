@@ -82,7 +82,13 @@ describe("the iPhone app's pages: copy", () => {
       "30 days",
       "7 days",
       "no analytics",
-      "not a medical device",
+      "not approved as a medical device",
+      // The advisory review: what is read, what the AI service gets, what is kept.
+      "AI service",
+      "no single readings",
+      "It may be outside the EU",
+      "neither the figures nor the review",
+      "one line per review for 7 days",
       "Keep the CGM app and its alarms",
       "{email}",
     ]) {

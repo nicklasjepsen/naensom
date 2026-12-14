@@ -4,7 +4,7 @@
 
 ## Hard rules (tick honestly; the spec-guardian checks the same list)
 
-- [ ] No insulin dosing: nothing calculates, suggests or takes a dose (no dose input, calculation, ratio or correction worked out, or "you should" in code, copy, prompts, schemas or tests), and no AI model is given insulin figures or gives any; showing what the pump reports is fine
+- [ ] Insulin: nothing takes a dose or works out or suggests a dose to give now (no dose input, calculation, ratio or correction worked out, or "you should" in code, copy, prompts, schemas or tests), and no AI model is given insulin figures or gives any outside the advisory review (`shared/src/ai/review/`); showing what the pump reports is fine
 - [ ] Anything from OFF, Frida, AI or free text is created `verified: false`
 - [ ] Every glucose value travels with its timestamp and renders with its age
 - [ ] `viewer` never receives glucose, enforced in the API layer

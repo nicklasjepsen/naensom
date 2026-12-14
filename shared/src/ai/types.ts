@@ -9,7 +9,9 @@ export type AiUse =
   | "insight-meal"
   | "insight-week"
   | "backfill"
-  | "recipe";
+  | "recipe"
+  /** The advisory review: the one use that carries pump settings (dosing.test.ts). */
+  | "review";
 export interface ToolCall {
   id: string;
   name: string;

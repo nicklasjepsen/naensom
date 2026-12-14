@@ -9,6 +9,7 @@ import {
   RateLimiter,
   REQUEST_LIMIT,
 } from "../live/register";
+import { reviewOpenFor, reviewSettings } from "../live/review";
 import { PrismaLiveStore } from "../live/store";
 
 // Per Function App instance (docs: poller/README.md, "iPhone push relay").
@@ -33,6 +34,7 @@ app.http("live-register", {
       checks,
       now: Date.now,
       log,
+      reviewOn: (row) => reviewOpenFor(reviewSettings(process.env), row),
     })(request),
 });
 

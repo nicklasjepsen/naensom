@@ -70,9 +70,12 @@ Open the PR as a draft, add the label `needs-owner`, write the question in the P
 - Touch paths outside your `owns` list except the shared append-only files named in the brief.
 - Merge with `--admin` or with a red check, force-push, rebase someone else's branch, or delete
   branches you did not create.
-- Add anything that calculates, suggests or takes an insulin dose: no dose input, no calculation, no
-  ratio or correction worked out, no "you should", including tests and prompts; and nothing that
-  gives an AI model insulin figures. Showing what the pump reports is allowed.
+- Add anything that takes a dose, changes a pump or a site, or works out or suggests a dose to give
+  now: no dose input, no calculation, no "you should", including tests and prompts. Outside the
+  advisory review (`CLAUDE.md`, hard rules: `shared/src/schemas/review.ts`, `shared/src/ai/review/`
+  and the AI use `review`, nothing more), no ratio or correction worked out and nothing that gives
+  an AI model insulin figures; and never widen that review or loosen a bound it checks. Showing
+  what the pump reports is allowed.
 - Put a real person, a real glucose trace, a secret or a photo of a person in the repo.
 - Reach for a mock to make a hard test pass when the code is wrong.
 

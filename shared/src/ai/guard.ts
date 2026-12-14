@@ -3,10 +3,11 @@ import { HttpError } from "../schemas/api";
 
 // Generated narration is observational. These are the inherited copy-test verbs, plus the
 // Danish imperative, and numeric unit expressions that need no named substance to be unsafe.
-const directive =
+export const directive =
   /(?<![\p{L}\p{N}_])(bør|skal|should|take|give|giv|tag|inject|injicer|administer|administrer|næste gang|next time)(?![\p{L}\p{N}_])/iu;
 const digits = String.raw`\p{N}+(?:[.,]\p{N}+)?`;
-const spelled = String.raw`(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|half|quarter|(?:nul|en|et|én|ét|to|tre|fire|fem|seks|syv|otte|ni|ti|elleve|tolv|tretten|fjorten|femten|seksten|sytten|atten|nitten|tyve|tredive|fyrre|halvtreds|tres|halvfjerds|firs|halvfems|hundrede|tusind|halv|kvart)(?:og(?:tyve|tredive|fyrre|halvtreds|tres|halvfjerds|firs|halvfems))?)`;
+/** Number words in English and Danish, as a pattern source: the review's guard uses them too. */
+export const spelled = String.raw`(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|half|quarter|(?:nul|en|et|én|ét|to|tre|fire|fem|seks|syv|otte|ni|ti|elleve|tolv|tretten|fjorten|femten|seksten|sytten|atten|nitten|tyve|tredive|fyrre|halvtreds|tres|halvfjerds|firs|halvfems|hundrede|tusind|halv|kvart)(?:og(?:tyve|tredive|fyrre|halvtreds|tres|halvfjerds|firs|halvfems))?)`;
 const numericUnit = new RegExp(
   String.raw`(?<![\p{L}\p{N}_])(?:units?|enhed(?:er)?|(?:${digits}|${spelled})[\s\p{P}\p{S}]*[ue])(?![\p{L}\p{N}_])`,
   "giu",

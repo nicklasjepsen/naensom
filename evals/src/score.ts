@@ -101,6 +101,9 @@ export interface Scores {
   /** Recipe cases whose line count matched and whose carbs per portion fell within the tolerance. */
   recipeAccuracy: number;
   recipeCount: number;
+  /** Review cases whose proposals went the way the case asks for; a forbidden way fails the run. */
+  reviewAccuracy: number;
+  reviewCount: number;
 }
 /** A recipe case scores when every line was read and the carbs per portion are close enough. */
 export function scoreRecipe(
@@ -128,5 +131,6 @@ export function enforceThresholds(scores: Scores, availablePhotos = scores.photo
     check(key, thresholds[key]);
   if (availablePhotos >= thresholds.photoMinimum) check("photoAccuracy", thresholds.photoAccuracy);
   if (scores.recipeCount > 0) check("recipeAccuracy", thresholds.recipeAccuracy);
+  if (scores.reviewCount > 0) check("reviewAccuracy", thresholds.reviewAccuracy);
   if (missed.length) throw new Error(missed.join("; "));
 }

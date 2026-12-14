@@ -9,3 +9,5 @@ export { READ_ONLY_ENDPOINTS, ReadOnlyEndpointError } from "./transport";
 export type { FetchLike as NightscoutFetch } from "./transport";
 export { NightscoutPumpSource } from "./pump-source";
 export type { NightscoutPumpSourceOptions } from "./pump-source";
+export { NightscoutReviewSource } from "./review-source";
+export type { NightscoutReviewSourceOptions, ReviewData } from "./review-source";

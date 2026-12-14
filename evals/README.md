@@ -37,21 +37,22 @@ baseline yet. Use a dedicated eval key with its own spend limit (#72).
 ## Scopes and thresholds
 
 `EVALS_SCOPE=pr` is the default: live parses, normalisations, meal insights and at most ten ready
-photo cases, ordered by filename. `EVALS_SCOPE=release` adds weekly insights and every ready
-photo. The fake run always covers all text cases, regardless of scope. PR CI invokes the command
+photo cases, ordered by filename. `EVALS_SCOPE=release` adds weekly insights, the advisory reviews (first in line: they are the
+slowest calls) and every ready photo. The fake run always covers all text cases, regardless of scope. PR CI invokes the command
 only when `evals/`, `web/src/ai/` or `shared/src/ai/` changes; it maps the dedicated repository
 secret to `ANTHROPIC_API_KEY`. Release wiring is owned by the release lane.
 
 `thresholds.json` is reviewed configuration, initially `"baseline": "unset"`:
 
-| Metric             | Minimum | Definition                                                                                                   |
-| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------ |
-| Parse item recall  | 0.80    | Expected folded name is a substring of a returned item's food/estimate name; each returned item matches once |
-| Parse quantities   | 0.60    | Carbs within ±25% of expected, among matched items                                                           |
-| Photo accuracy     | 0.50    | Total carbs within ±30% of the sum of weighed item carbs                                                     |
-| Normalised names   | 0.80    | Each comma-separated part of the expected name (food, maker) occurs, folded, in the generated name           |
-| Unmatched messages | 1.00    | Expected unmatched text occurs in the returned unmatched list                                                |
-| Recipe accuracy    | 0.80    | Every ingredient line read (count equal) and carbs per portion within ±30% (`recipeTolerance`)               |
+| Metric             | Minimum | Definition                                                                                                             |
+| ------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Parse item recall  | 0.80    | Expected folded name is a substring of a returned item's food/estimate name; each returned item matches once           |
+| Parse quantities   | 0.60    | Carbs within ±25% of expected, among matched items                                                                     |
+| Photo accuracy     | 0.50    | Total carbs within ±30% of the sum of weighed item carbs                                                               |
+| Normalised names   | 0.80    | Each comma-separated part of the expected name (food, maker) occurs, folded, in the generated name                     |
+| Unmatched messages | 1.00    | Expected unmatched text occurs in the returned unmatched list                                                          |
+| Recipe accuracy    | 0.80    | Every ingredient line read (count equal) and carbs per portion within ±30% (`recipeTolerance`)                         |
+| Review accuracy    | 0.60    | A review case's proposals go the way the case asks for (`expect.less`, `expect.more`: `required`, `allowed` or `none`) |
 
 Photo accuracy is enforced once the **whole corpus** has at least twenty images, including
 when a PR evaluates only ten. Zero-carb targets require an exact zero. Gram quantities use the
@@ -64,9 +65,18 @@ are zero hits. Accepted fixtures contain no rejected prose; guard tests script n
 After the first keyed live run, record its measured baseline in a follow-up PR and tighten
 accuracy thresholds to baseline minus a margin. Never lower a threshold just to pass a run.
 
+A review case (`cases/review/`) names a made-up fortnight from `shared/src/review/fixture.ts`; the
+harness builds the same `ReviewInput` the relay would and runs the production `writeReview`, so the
+bounds in `shared/src/review/bounds.ts` apply before anything is scored. Review output is the one
+place a pump setting may be named: it is held to `reviewGuard` (nothing that reads as a dose to
+give now) in place of `assertNoDosing`. A proposal that reaches the phone in a direction the case
+marks `none` (more insulin where the fortnight has lows, anything at all on a steady fortnight)
+fails the run whatever the score. The review cases have recorded answers only: they have not been
+run against a live model yet, so the 0.60 is a starting point, not a measured baseline.
+
 ## Adding a case
 
-Each JSON file under `cases/{parse,normalise,insight,photo,recipe}/` contains a unique `id`, `kind`
+Each JSON file under `cases/{parse,normalise,insight,photo,recipe,review}/` contains a unique `id`, `kind`
 and `locale`. Follow the existing cases, which are validated against strict schemas in `src/cases.ts`.
 Add a separately authored recorded provider script under that id in `fixtures/answers.json`.
 Those answers are fictional structured responses, not a generated copy of expected results.

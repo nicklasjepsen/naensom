@@ -1,0 +1,11 @@
+{
+  "locale": "en",
+  "id": "review-04",
+  "kind": "review",
+  "description": "In the target day and night: nothing to propose.",
+  "fortnight": "steady",
+  "expect": {
+    "less": "none",
+    "more": "none"
+  }
+}

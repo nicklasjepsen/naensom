@@ -13,10 +13,15 @@ export const ENDPOINTS = {
   verifyauth: { method: "GET", path: "/api/v1/verifyauth" },
   /**
    * The pump record (v0.7.0 plan §5): read with `find[eventType]=Combo Bolus`, and for the change
-   * countdown with `Site Change`, `Insulin Change`, `Sensor Start` or `Sensor Change`, never any
-   * other type.
+   * countdown with `Site Change`, `Insulin Change`, `Sensor Start` or `Sensor Change`. The advisory review also
+   * reads `Temp Basal` (plan 2026-12-14-ios-advisory-review §5). Never any other type.
    */
   treatments: { method: "GET", path: "/api/v1/treatments.json" },
+  /**
+   * The pump's settings as the uploader wrote them (plan 2026-12-14-ios-advisory-review §5): read
+   * for the advisory review only, never written.
+   */
+  profile: { method: "GET", path: "/api/v1/profile.json" },
 } as const;
 
 /** The request header Nightscout reads its API secret hash or access token from. */
@@ -186,3 +191,71 @@ export const ChangeEntry = z.object({
   reason: z.unknown().optional(),
 });
 export type ChangeEntry = z.infer<typeof ChangeEntry>;
+
+/**
+ * What tconnectsync writes for every stretch of basal the pump delivered, the pump's own
+ * adjustments included: a rate an hour and how long it ran. Read for the advisory review only.
+ */
+export const TEMP_BASAL_EVENT_TYPE = "Temp Basal";
+/** Pages of `REVIEW_PAGE_COUNT` read per type at most: a fortnight of five-minute stretches fits. */
+export const REVIEW_PAGE_COUNT = 1000;
+export const REVIEW_MAX_PAGES = 8;
+
+/** The three fields a stretch of basal needs. `absolute` is the rate where an uploader leaves `rate` out. */
+export const TempBasalEntry = z.object({
+  eventType: z.literal(TEMP_BASAL_EVENT_TYPE),
+  created_at: z.string().refine((value) => !Number.isNaN(Date.parse(value))),
+  rate: z.number().min(0).max(50).nullish(),
+  absolute: z.number().min(0).max(50).nullish(),
+  duration: z
+    .number()
+    .positive()
+    .max(24 * 60),
+});
+export type TempBasalEntry = z.infer<typeof TempBasalEntry>;
+
+/**
+ * A treatment that puts another profile of the store in use, for good (`duration` 0 or absent) or
+ * for a while (minutes). Some uploaders scale or shift the profile with it (`percentage`,
+ * `timeshift`), and then the values in use are not the store's.
+ */
+export const PROFILE_SWITCH_EVENT_TYPE = "Profile Switch";
+/** Switches looked at, newest first, to find the one in force. */
+export const PROFILE_SWITCH_COUNT = 20;
+export const ProfileSwitchEntry = z.object({
+  eventType: z.literal(PROFILE_SWITCH_EVENT_TYPE),
+  created_at: z.string().refine((value) => !Number.isNaN(Date.parse(value))),
+  profile: z.string().min(1),
+  duration: z.number().min(0).nullish(),
+  percentage: z.number().nullish(),
+  timeshift: z.number().nullish(),
+});
+export type ProfileSwitchEntry = z.infer<typeof ProfileSwitchEntry>;
+
+/** One value of a setting from a time of day on. Nightscout's own editor writes the value as text. */
+const ProfileValue = z.object({
+  time: z.string().regex(/^(?:[01]?\d|2[0-3]):[0-5]\d$/),
+  value: z.union([z.number(), z.string().regex(/^\d+(?:\.\d+)?$/)]).transform(Number),
+});
+const profileValues = z.array(ProfileValue).min(1).max(48);
+
+/** One named profile of a profile document: the three settings the review reads, and its unit. */
+export const ProfileStoreEntry = z.object({
+  basal: profileValues,
+  carbratio: profileValues,
+  sens: profileValues,
+  units: z.string().optional(),
+});
+export type ProfileStoreEntry = z.infer<typeof ProfileStoreEntry>;
+
+/** A profile document: its named profiles and which of them is in use. Every other key is not read. */
+export const ProfileDocument = z.object({
+  defaultProfile: z.string().optional(),
+  store: z.record(z.string(), z.unknown()),
+  mills: z.union([z.number(), z.string()]).optional(),
+  startDate: z.string().optional(),
+  units: z.string().optional(),
+});
+export type ProfileDocument = z.infer<typeof ProfileDocument>;
+
+export const ProfileResponse = z.array(z.unknown());

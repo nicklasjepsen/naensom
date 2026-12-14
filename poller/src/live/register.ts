@@ -109,6 +109,8 @@ export interface RegisterDeps {
   log: Logger;
   newId?: () => string;
   newSecret?: () => string;
+  /** Whether the advisory review is open to a phone (`reviewOpenFor`); left out, it never is. */
+  reviewOn?: (row: Pick<LiveRow, "isDemo" | "nightscoutHost">) => boolean;
 }
 
 export function hashDeviceSecret(secret: string): string {
@@ -280,7 +282,11 @@ export function createLiveRegisterHandler(deps: RegisterDeps) {
       throw cause;
     }
     deps.log.info("live.register", { subscriptionId: id, code: demo ? "created-demo" : "created" });
-    const body: LiveRegisterCreated = { subscriptionId: id, deviceSecret };
+    const body: LiveRegisterCreated = {
+      subscriptionId: id,
+      deviceSecret,
+      reviewOn: deps.reviewOn?.(row) ?? false,
+    };
     return { status: 200, jsonBody: body };
   };
 
@@ -372,7 +378,15 @@ export function createLiveRegisterHandler(deps: RegisterDeps) {
     }
     await deps.store.update(id, patch);
     deps.log.info("live.register", { subscriptionId: id, code: "updated" });
-    const body: LiveRegisterUpdated = { subscriptionId: id };
+    const body: LiveRegisterUpdated = {
+      subscriptionId: id,
+      reviewOn:
+        deps.reviewOn?.({
+          isDemo: patch.isDemo ?? row.isDemo,
+          nightscoutHost:
+            patch.nightscoutHost === undefined ? row.nightscoutHost : patch.nightscoutHost,
+        }) ?? false,
+    };
     return { status: 200, jsonBody: body };
   };
 

@@ -257,8 +257,9 @@ describe("repository paths the documents cite", () => {
 describe("CONTRIBUTING.md and README.md", () => {
   const contributing = read("CONTRIBUTING.md");
   const readme = read("README.md");
-  // The rule as the owner narrowed it on 2026-11-19.
-  const boundary = "Nænsom never calculates, suggests or takes an insulin dose";
+  // The rule as the owner rewrote it on 2026-12-14, when the advisory review became its one carve-out.
+  const boundary =
+    "Nænsom never takes a dose and never works out or suggests a dose to give now; the one place it proposes anything about insulin is the advisory review of pump settings";
 
   it("links both plugin guides", () => {
     expect(contributing).toContain("docs/plugins/food-source.md");

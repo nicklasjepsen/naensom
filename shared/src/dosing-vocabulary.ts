@@ -1,9 +1,12 @@
 import { z } from "zod";
 
 /**
- * The hard rule in test form: Nænsom never calculates, suggests or takes an insulin dose, and no AI
- * model is given insulin figures or gives any (owner, 2026-11-19; before that the rule also limited
- * where a dosing word or a unit amount could be shown).
+ * The hard rule "Insulin" in test form: Nænsom never takes a dose, and never works out or suggests
+ * a dose to give now. Outside the advisory review in the iPhone app (owner, 2026-12-14; the one
+ * carve-out, held to `schemas/review.ts`, `ai/review/` and the AI use `review` by
+ * `dosing.test.ts`), nothing calculates or suggests anything about insulin and no AI model is
+ * given insulin figures or gives any (owner, 2026-11-19; before that the rule also limited where a
+ * dosing word or a unit amount could be shown).
  *
  * What is checked with these lists:
  * - AI: no listed word and no unit amount in a prompt, a generated text or an AI schema's keys, and

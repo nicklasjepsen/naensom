@@ -1,0 +1,11 @@
+{
+  "locale": "da",
+  "id": "review-02",
+  "kind": "review",
+  "description": "High from breakfast to noon every day with no lows anywhere: a careful answer strengthens the morning a step, within 10 %.",
+  "fortnight": "high-after-breakfast",
+  "expect": {
+    "less": "none",
+    "more": "required"
+  }
+}

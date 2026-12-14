@@ -123,10 +123,10 @@ const aiBoundaryRule = {
       test ||
       file.includes("/evals/") ||
       /\/web\/src\/ai\/provider\.ts$/.test(file) ||
-      /\/poller\/src\/functions\/(enrich-foods|weekly-insight)\.ts$/.test(file);
-    const service = /\/shared\/src\/ai\/(search|parse|estimate|photo-meal|insight|recipe)\//.test(
-      file,
-    );
+      /\/poller\/src\/functions\/(enrich-foods|weekly-insight|live-review)\.ts$/.test(file) ||
+      /\/poller\/src\/review-figures\.ts$/.test(file);
+    const service =
+      /\/shared\/src\/ai\/(search|parse|estimate|photo-meal|insight|recipe|review)\//.test(file);
     const infrastructure =
       /\/shared\/src\/ai\/(capped|tool-loop)\.ts$/.test(file) ||
       /\/shared\/src\/ai\/(anthropic|voyage|azure-openai|ollama)\//.test(file);
@@ -264,7 +264,10 @@ const aiBoundaryRule = {
           ((callee.type === "Identifier" && registryNames.has(callee.name)) ||
             (method === "aiProviders" && registryNamespaces.has(name(callee.object))))
         )
-          report(node, "Use the named registry callers: web provider factory, two timers, evals.");
+          report(
+            node,
+            "Use the named registry callers: web provider factory, two timers, the review function, evals.",
+          );
         if (
           ["complete", "vision", "embed"].includes(method) &&
           !test &&

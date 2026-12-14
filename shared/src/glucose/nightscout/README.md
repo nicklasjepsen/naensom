@@ -7,15 +7,16 @@ or a profile, even when the credential would allow it.
 
 ## Calls
 
-All three are `GET`, all sent by `sendNightscoutRequest` in `transport.ts`, which refuses any other
+All four are `GET`, all sent by `sendNightscoutRequest` in `transport.ts`, which refuses any other
 path or method before `fetch` is called (the allow-list is `READ_ONLY_ENDPOINTS`). `POST`, `PUT` and
 `DELETE` on `treatments.json` are refused like any other write.
 
-| Call                       | Used for                                                                         |
-| -------------------------- | -------------------------------------------------------------------------------- |
-| `/api/v1/entries/sgv.json` | `NightscoutSource.fetchSince(since)`: `find[date][$gte]=<since in ms>&count=<n>` |
-| `/api/v1/treatments.json`  | `NightscoutPumpSource.fetchBolusesSince(since)`: see [Pump record](#pump-record) |
-| `/api/v1/verifyauth`       | `probe()` on both                                                                |
+| Call                       | Used for                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `/api/v1/entries/sgv.json` | `NightscoutSource.fetchSince(since)`: `find[date][$gte]=<since in ms>&count=<n>`                              |
+| `/api/v1/treatments.json`  | `NightscoutPumpSource.fetchBolusesSince(since)`: see [Pump record](#pump-record)                              |
+| `/api/v1/profile.json`     | `NightscoutReviewSource.read(from, to)`: the newest profile document, see [Advisory review](#advisory-review) |
+| `/api/v1/verifyauth`       | `probe()` on both                                                                                             |
 
 `count` is `ceil(minutes / 5)` of the window, at most 288: 6 for the cycle's 30-minute window, 288
 for the first run's day.
@@ -127,6 +128,29 @@ one `pump.dropped` line carries how many. A record of another `eventType` is ign
 **The probe** is the glucose adapter's: `verifyauth`, with the same verdicts. At connect time
 `source-connect` then reads the last day of boluses and answers `recentBoluses`; zero with a working
 token is the form's warning (tconnectsync not running, or another site).
+
+## Advisory review
+
+`NightscoutReviewSource` (`review-source.ts`) reads what the iPhone app's advisory review is
+computed from (`poller/README.md`, "Advisory review"). It is used by the poller's `live-review`
+function and the local `review-figures` command, nowhere else, and it only reads.
+
+- **Entries.** `GET /api/v1/entries/sgv.json` one day at a time (`find[date][$gte]`, `find[date][$lt]`,
+  `count=1000`), four days at once. Doubled uploads are kept as they are: the statistics count
+  five-minute slots, not rows.
+- **Boluses.** `NightscoutPumpSource.fetchBolusesSince`, as [above](#pump-record).
+- **Basal.** `GET /api/v1/treatments.json` with `find[eventType]=Temp Basal`, asked from a day
+  before the window so a stretch that began earlier is included, paged backwards on `created_at`
+  (1000 a page, at most eight pages). Each record is a rate in units an hour (`rate`, else
+  `absolute`) and a `duration` in minutes, as the pump's uploader writes them. An uploader set to
+  leave out stretches of zero basal makes the delivered figure too high for those hours.
+- **Profile.** `GET /api/v1/profile.json`: the newest document's `defaultProfile` entry in `store`,
+  with its `basal`, `carbratio` and `sens` arrays (`time` as `HH:MM`, `value`). `sens` in mmol/L is
+  converted to mg/dL. A site without all three is read as having no profile, and the review answers `no-profile`.
+- **Which profile is in use.** `GET /api/v1/treatments.json` with `find[eventType]=Profile Switch`, the newest 20. The profile in use is the document's default unless a switch in force (not lapsed, at or before the window's end) names another profile of the store. The reader gives no profile, and logs `review.profile-undecided` with a code, when it cannot tell: a switch that scales or shifts the profile (`switch-scaled`), one naming a profile the store does not hold (`switch-unknown-profile`), one older than the document it would overrule (`switch-older-than-profile`), a switch it cannot read or twenty lapsed ones in a row (`switch-unread`), or a document with several profiles and no default. Every proposal starts from these values, so a guess is worse than no review.
+
+The fixtures for it are made up and written from the uploader's source, not captured from a site:
+the shape has not been checked against a real one.
 
 ## Errors and logs
 

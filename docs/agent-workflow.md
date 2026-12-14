@@ -260,9 +260,10 @@ creates worktrees, issues, tags or PRs before showing the plan and getting an OK
 - Deploy production by any path other than `release.yml` on a tag. Never `az` from a session.
 - Create Azure resources outside `infra/`. Infra is Bicep in a PR; the release pipeline applies it.
 - Put secrets, real people or real health data anywhere in the repo, fixtures or logs.
-- Add anything that calculates, suggests or takes an insulin dose, or that gives an AI model insulin
-  figures. Showing what the pump reports is allowed; everything else fails the test, the guardian
-  and the PR.
+- Add anything that takes a dose, changes a pump or a site, or works out or suggests a dose to give
+  now; or, outside the advisory review (`CLAUDE.md`, hard rules), anything that calculates or
+  suggests anything about insulin or gives an AI model insulin figures. Showing what the pump
+  reports is allowed; everything else fails the test, the guardian and the PR.
 - Widen a lane. If the task is wrong, open an issue labelled `needs-owner` and say why.
 
 ## 10. Triage and housekeeping, in the background

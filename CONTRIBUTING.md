@@ -4,7 +4,7 @@ Thank you. Nænsom is small and early; the best contributions right now are food
 
 ## Ground rules
 
-- **Nænsom never calculates, suggests or takes an insulin dose.** Pull requests that add a dose input, a dose calculation, a ratio or correction worked out, or a "you should" will be closed, and so will any that give an AI model insulin figures or let it produce them. Showing what the pump reports (its boluses, active insulin, insulin left) is allowed. This is a product boundary, not a technical limitation.
+- **Nænsom never takes a dose and never works out or suggests a dose to give now; the one place it proposes anything about insulin is the advisory review of pump settings.** That review, in the iPhone app, is asked for by the user and built from computed statistics over at least 14 days; it may propose changes to a basal rate, a carb ratio or a correction factor, each within the bounds the code enforces and each to be gone through with the diabetes team. Outside it, pull requests that add a dose input, a dose calculation, a ratio or correction worked out, or a "you should" will be closed, and so will any that give an AI model insulin figures or let it produce them. Showing what the pump reports (its boluses, active insulin, insulin left) is allowed. This is a product boundary, not a technical limitation.
 - Everything that enters the food library from an external source or AI is unverified until a human ticks it. Keep it that way.
 - No real people, no real health data in fixtures, seeds, screenshots or docs.
 
@@ -12,9 +12,11 @@ Thank you. Nænsom is small and early; the best contributions right now are food
 
 Three things are closed without discussion, whoever sends them and however good the code is:
 
-1. Anything that calculates, suggests or takes an insulin dose: a dose input, a calculation, a
-   ratio or correction worked out, a "typical" dose, a "you should". It is not allowed in code,
-   copy, prompts, schemas, fixtures or tests. Showing what the pump reports is not this.
+1. Anything that takes a dose, or works out or suggests a dose to give now: a dose input, a
+   calculation, a "typical" dose, a "you should". And, anywhere but the advisory review, anything
+   that calculates or suggests anything about insulin: a ratio or correction worked out, an insulin
+   figure given to an AI model or produced by one. It is not allowed in code, copy, prompts,
+   schemas, fixtures or tests. Showing what the pump reports is not this.
 2. Data from an external source, an AI or free text marked `verified`. Only a person ticks that box.
 3. Real people or real health data: a real glucose trace, a real name or address, a photo of a person,
    a secret or a credential, in the repository, a fixture, a screenshot or a log line.

@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import { InsightInput, RecipeParse, WeekInsightInput } from "@naensom/shared/schemas/ai";
 import type { CompleteResult } from "@naensom/shared/ai";
+import { FORTNIGHTS, type FortnightName } from "@naensom/shared/review/fixture";
 import { validatePhoto, photoPath } from "./photo";
 
 export const root = path.resolve(import.meta.dirname, "..");
@@ -19,6 +20,7 @@ const expected = z.strictObject({
   grams: z.number().positive().optional(),
   portion: z.string().optional(),
 });
+const reviewDirection = z.enum(["required", "allowed", "none"]);
 const fixtureName = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/);
 const schema = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -37,6 +39,18 @@ const schema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ ...base, kind: z.literal("meal"), input: InsightInput }),
   z.strictObject({ ...base, kind: z.literal("week"), input: WeekInsightInput }),
+  /**
+   * An advisory review of a made-up fortnight (plan 2026-12-14-ios-advisory-review §8). `expect`
+   * says, for each direction, whether the review that reaches the phone has to hold a proposal
+   * that way, may, or must not.
+   */
+  z.strictObject({
+    ...base,
+    kind: z.literal("review"),
+    description: z.string().min(1),
+    fortnight: z.enum(Object.keys(FORTNIGHTS) as [FortnightName, ...FortnightName[]]),
+    expect: z.strictObject({ less: reviewDirection, more: reviewDirection }),
+  }),
   z.strictObject({
     ...base,
     kind: z.literal("normalise"),
@@ -74,7 +88,7 @@ export async function loadCases(): Promise<EvalCase[]> {
     await readFile(path.join(root, "fixtures/answers.json"), "utf8"),
   ) as Record<string, unknown>;
   const cases: EvalCase[] = [];
-  for (const folder of ["parse", "photo", "insight", "normalise", "recipe"]) {
+  for (const folder of ["parse", "photo", "insight", "normalise", "recipe", "review"]) {
     const names = (await readdir(path.join(root, "cases", folder)))
       .filter((file) => file.endsWith(".json"))
       .sort();
@@ -106,9 +120,18 @@ export async function loadCases(): Promise<EvalCase[]> {
   return cases;
 }
 export function selectCases(cases: EvalCase[], scope: Scope): EvalCase[] {
-  if (scope === "release") return cases;
+  // A review is the slowest call of a live run, so the release scope starts with them: the four
+  // workers take them side by side while the three-minute budget is still whole.
+  if (scope === "release")
+    return [
+      ...cases.filter((c) => c.kind === "review"),
+      ...cases.filter((c) => c.kind !== "review"),
+    ];
   let images = 0;
   return cases.filter(
-    (c) => c.kind !== "week" && (c.kind !== "photo" || c.photo === "pending" || ++images <= 10),
+    (c) =>
+      c.kind !== "week" &&
+      c.kind !== "review" &&
+      (c.kind !== "photo" || c.photo === "pending" || ++images <= 10),
   );
 }

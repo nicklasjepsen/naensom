@@ -16,9 +16,17 @@ function prompts(dir: string): string[] {
     })
     .sort();
 }
+/**
+ * The advisory review's prompt names pump settings (hard rule "Insulin", owner 2026-12-14). It is
+ * the one prompt this check passes by, by its whole path; `dosing.test.ts` holds it to its own
+ * rule.
+ */
+const REVIEW_PROMPT = path.join(import.meta.dirname, "review", "prompt.ts");
 function check(dir: string): string[] {
   const files = prompts(dir);
-  for (const file of files) assertNoDosing(readFileSync(file, "utf8"), file);
+  for (const file of files) {
+    if (file !== REVIEW_PROMPT) assertNoDosing(readFileSync(file, "utf8"), file);
+  }
   return files;
 }
 it("guards every prompt file under AI, including nested service folders", () => {

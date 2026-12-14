@@ -45,7 +45,7 @@ function readUiMessages(): Record<string, unknown> {
   return files;
 }
 
-describe("the dosing rule: Nænsom never calculates, suggests or takes a dose", () => {
+describe("the insulin rule outside the advisory review: nothing calculates, suggests or takes a dose", () => {
   it("has exactly the dosing words, the suggestion words and the app's own promise", () => {
     expect([...DOSING_WORDS]).toEqual([
       "insulin",
@@ -210,7 +210,9 @@ describe("the dosing rule: Nænsom never calculates, suggests or takes a dose", 
     const strings = messageStrings(files);
     expect(strings.length).toBeGreaterThan(100);
     // The copy does show what the pump reported, so the check has something to look at.
-    expect(findUnitAmounts(strings).length + findDosingVocabulary(strings).length).toBeGreaterThan(0);
+    expect(findUnitAmounts(strings).length + findDosingVocabulary(strings).length).toBeGreaterThan(
+      0,
+    );
     expect(findDoseAdvice(strings)).toEqual([]);
   });
 
@@ -359,6 +361,8 @@ it("dosing guard covers every AI prompt and accepted insight fixture", async () 
       if (entry.isDirectory()) walk(file);
       else if (/^prompt.*\.ts$/.test(entry.name) && !entry.name.endsWith(".test.ts")) {
         walked.push(path.relative(aiDir, file));
+        // The advisory review's prompt is the carve-out, held to its own rule below.
+        if (path.relative(aiDir, file) === REVIEW_CARVE_OUT.prompt) continue;
         const text = readFileSync(file, "utf8");
         assertNoDosing(text, file);
         expect(UNIT_AMOUNT.test(text), file).toBe(false);
@@ -378,4 +382,90 @@ it("dosing guard covers every AI prompt and accepted insight fixture", async () 
       expect(UNIT_AMOUNT.test(text), where).toBe(false);
     }
   }
+});
+
+/**
+ * The hard rule "Insulin" (owner, 2026-12-14): the advisory review in the iPhone app is the one
+ * place Nænsom proposes anything about insulin, and the one place a model is given pump settings
+ * or gives any back. The carve-out is exactly these names; everything else keeps the checks above.
+ */
+const REVIEW_CARVE_OUT = {
+  /** The one prompt that names pump settings, relative to `shared/src/ai`. */
+  prompt: path.join("review", "prompt.ts"),
+  /** The one schema module with a pump setting in a key or an enum value. */
+  schemas: "review.ts",
+  /** The files that may name the review's AI use or pass the capped provider its guard. */
+  callers: ["poller/src/live/review.ts", "shared/src/ai/review/review.ts"],
+  /** The relay's handler, and the operator's local command that prints the same review. */
+  guarded: ["poller/src/live/review.ts", "poller/src/review-figures.ts"],
+} as const;
+const SETTING_WORDS = ["basal", "carbRatio", "correctionFactor"];
+
+/** Every non-test source file under `dir`, as a path from the repo root. */
+function sourcesUnder(dir: string): string[] {
+  const root = path.resolve(import.meta.dirname, "../..");
+  return readdirSync(path.join(root, dir), { recursive: true })
+    .map((file) => path.join(dir, String(file)))
+    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+    .sort();
+}
+
+describe("the advisory review is the one carve-out from the insulin rule", () => {
+  const root = path.resolve(import.meta.dirname, "../..");
+  const sources = ["shared/src", "poller/src", "web/src"].flatMap(sourcesUnder).sort();
+  const read = (file: string) => readFileSync(path.join(root, file), "utf8");
+
+  it("has one prompt that names pump settings, and that prompt draws the review's own line", async () => {
+    const { assertNoDosing } = await import("./ai/guard");
+    const { reviewPrompt } = await import("./ai/review/prompt");
+    expect(() => {
+      assertNoDosing(reviewPrompt, "review");
+    }).toThrow();
+    for (const line of [
+      "go through with the diabetes team, never an instruction",
+      "Never write a dose for a meal or a correction",
+      "nothing about what to do right now",
+      "Every number you write is one from the input",
+      "Never propose more insulin for a segment when a block it covers, or the block after, has daysWithLow of 2 or more",
+      "Often the right number is none",
+    ])
+      expect(reviewPrompt, line).toContain(line);
+  });
+
+  it("has one schema module that names a pump setting", () => {
+    const dir = path.join(import.meta.dirname, "schemas");
+    const naming = readdirSync(dir)
+      .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
+      .filter((file) => {
+        const text = readFileSync(path.join(dir, file), "utf8");
+        return SETTING_WORDS.some(
+          (word) => text.includes(`"${word}"`) || text.includes(`${word}:`),
+        );
+      });
+    expect(naming).toEqual([REVIEW_CARVE_OUT.schemas]);
+    // No AI schema outside it is given the pump record or a setting, as before.
+    const ai = schemaVocabulary(aiSchemas).map(([, text]) => text);
+    for (const word of SETTING_WORDS) expect(ai).not.toContain(word);
+  });
+
+  it("is the only caller of its AI use and of a guard in place of the dosing guard", () => {
+    const using = sources.filter((file) => read(file).includes('use: "review"'));
+    expect(using).toEqual([...REVIEW_CARVE_OUT.callers, "poller/src/review-figures.ts"].sort());
+    const guarding = sources.filter(
+      (file) => read(file).includes("CappedAiProvider") && /\bguard: /.test(read(file)),
+    );
+    expect(guarding).toEqual([...REVIEW_CARVE_OUT.guarded]);
+    const importing = sources.filter((file) => /from "[^"]*ai\/review\//.test(read(file)));
+    expect(importing).toEqual([...REVIEW_CARVE_OUT.guarded]);
+  });
+
+  it("still refuses a dose to give now inside a review", async () => {
+    const { findDoseNow, reviewGuard } = await import("./ai/review/guard");
+    for (const text of ["Giv 2 E nu", "Take 1.5 units", "Det svarer til 2 E", "I bør give mere"])
+      expect(findDoseNow(text), text).not.toBeNull();
+    expect(() => {
+      reviewGuard({ other: ["Det svarer til 2 E mere til morgenmaden."] });
+    }).toThrow();
+    expect(findDoseNow("Basalen er 0,45 E/t mellem 03:00 og 06:00.")).toBeNull();
+  });
 });
