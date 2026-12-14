@@ -149,7 +149,7 @@ Where the code differs from the sections above, the code is right and this list 
 
 Not checked yet:
 
-- No live model has written a review. The evals ran on recorded answers; the five live cases run at release scope.
+- A live model has written reviews only of the five made-up fortnights (the v0.8.12 release run and its rerun, all five as the cases ask). No review of a real fortnight has been read by anyone yet.
 
 - The delivered-basal figure where the uploader leaves out stretches of zero basal, and what a closed-loop pump's own corrections do to the picture (§11).
 - The app on a real phone, VoiceOver, and a request that takes the full two minutes.
