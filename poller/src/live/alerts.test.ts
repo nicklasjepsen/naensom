@@ -15,6 +15,8 @@ const now = Date.UTC(2026, 10, 8, 12, 0, 0);
 const min = 60_000;
 const state = (fields: Partial<AlertState> = {}): AlertState => ({
   alertsOn: true,
+  lowAlertsOn: true,
+  highAlertsOn: true,
   deviceToken: "ab".repeat(32),
   lowMgdl: 80,
   highMgdl: 180,
@@ -61,6 +63,47 @@ describe("the low/high reminder's repeat rules", () => {
     expect(decideAlert(state({ alertsOn: false }), reading(60), now - 2 * min, now)).toBeNull();
     expect(decideAlert(state({ deviceToken: null }), reading(60), now - 2 * min, now)).toBeNull();
     expect(decideAlert(state(), undefined, null, now)).toBeNull();
+  });
+
+  it("sends only the low or only the high reminder when the other one is off", () => {
+    const lowOnly = state({ highAlertsOn: false });
+    expect(decideAlert(lowOnly, reading(70), now - 2 * min, now)).toEqual({ send: "low" });
+    expect(decideAlert(lowOnly, reading(250), now - 2 * min, now)).toBeNull();
+    const highOnly = state({ lowAlertsOn: false });
+    expect(decideAlert(highOnly, reading(250), now - 2 * min, now)).toEqual({ send: "high" });
+    expect(decideAlert(highOnly, reading(70), now - 2 * min, now)).toBeNull();
+  });
+
+  it("treats a reading past a threshold whose reminder is off as back in range", () => {
+    // Low was sent, then the value went high with the high reminder off: nothing is sent, and the
+    // low one is forgotten, so the next low is a new crossing.
+    const lowSent = state({
+      highAlertsOn: false,
+      lastAlertKind: "low",
+      lastAlertAt: new Date(now - min),
+    });
+    expect(decideAlert(lowSent, reading(250), now - 2 * min, now)).toEqual({ reset: true });
+    // The high reminder was turned off while a high one was repeating: the same.
+    const highSent = state({
+      highAlertsOn: false,
+      lastAlertKind: "high",
+      lastAlertAt: new Date(now - 40 * min),
+    });
+    expect(decideAlert(highSent, reading(250), now - 2 * min, now)).toEqual({ reset: true });
+  });
+
+  it("still sends the no-new-readings alert with only one of the two on, and none with both off", () => {
+    const at = now - STALE_ALERT_AFTER_MS;
+    expect(decideAlert(state({ highAlertsOn: false }), undefined, at, now)).toEqual({
+      send: "stale",
+    });
+    expect(decideAlert(state({ lowAlertsOn: false }), undefined, at, now)).toEqual({
+      send: "stale",
+    });
+    // The app sends `alertsOn: false` with both off.
+    const off = state({ alertsOn: false, lowAlertsOn: false, highAlertsOn: false });
+    expect(decideAlert(off, undefined, at, now)).toBeNull();
+    expect(decideAlert(off, reading(60), now - 2 * min, now)).toBeNull();
   });
 });
 

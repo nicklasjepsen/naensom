@@ -183,7 +183,7 @@
       {
         "heading": "Reminders",
         "body": [
-          "When they are on, you get a message when the glucose goes below low or above high, and when no new readings have arrived for 20 minutes. The messages follow silent mode and Focus like any other notification.",
+          "When they are on, you get a message when the glucose goes below low or above high, and when no new readings have arrived for 20 minutes. Low and high are turned on each by itself, so you can have one without the other. The messages follow silent mode and Focus like any other notification.",
           "You can also get a message when the glucose rises or falls fast (a single or a double arrow). Each is turned on by itself and has its own level: rising fast applies only above the one, falling fast only below the other. At most one of each kind arrives in 30 minutes."
         ],
         "list": []

@@ -103,12 +103,15 @@ There is no CLI for the pump cycle: `func start` runs `pump-poll` with the other
 The relay keeps the iPhone app's Live Activity current while the app is closed (plan
 `docs/superpowers/plans/2026-11-08-ios-follower-app.md` §4, §5). It is three functions in this app
 (`src/functions/live-*.ts`, logic in `src/live/`) and one table, `LiveSubscription` (migration
-`0007_live`; `0011_trend_alerts` adds the rising-fast and falling-fast reminders' columns). A subscription is one phone following one Nightscout site; it is not tied to a space
+`0007_live`; `0011_trend_alerts` adds the rising-fast and falling-fast reminders' columns,
+`0012_range_alerts` the low and the high reminder's own switches). A subscription is one phone following one Nightscout site; it is not tied to a space
 and stores no reading history, only the newest reading's time.
 
 **Register.** The app posts its Nightscout address and `readable` token, its push tokens
 (push-to-start, the current activity's, and the app's own device token for alerts), the APNs
-environment, unit, the four thresholds, `alertsOn`, the two trend levels (`risingFastMgdl`,
+environment, unit, the four thresholds, `alertsOn` with the low and the high reminder's own
+switches (`lowAlertsOn`, `highAlertsOn`: left out by an app built before them, which has one switch
+for both, and then both are on), the two trend levels (`risingFastMgdl`,
 `fallingFastMgdl`: a level in mg/dL, `null` for off, left out by an app built before them, which
 keeps what the relay has) and its language (`LiveRegisterRequest` in
 `shared/src/schemas/live.ts`, the contract with `ios/`). The address must be `https` (`400
@@ -145,7 +148,10 @@ activity's. A start Apple refuses stops the attempts; the app then offers "tap t
 and the CGM app's alarms still apply (`shared/src/live/messages/`). Again after 30 minutes if still
 out of range; a reading back in range resets it. Once when the newest reading is 20 minutes old
 ("Ingen nye målinger i 20 min"), also while the site cannot be read. `lastAlertKind` and
-`lastAlertAt` keep the state.
+`lastAlertAt` keep the state. The low and the high one can each be turned off by itself
+(`lowAlertsOn`, `highAlertsOn`; `decideAlert` in `src/live/alerts.ts`): a reading past a threshold
+whose reminder is off counts as in range, so it sends nothing and resets the state. The
+no-new-readings one goes with `alertsOn`, which the app sends as on while either of the two is.
 
 **Rising-fast and falling-fast reminders** (`decideTrend` in `src/live/alerts.ts`). They run beside
 the low/high reminder and do not need `alertsOn`, only a device token and a level. "Fast" is the

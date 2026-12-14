@@ -4,7 +4,7 @@ import os
 import UIKit
 import UserNotifications
 
-/// Permission for notifications, and the APNs device token. The low/high reminders (plan §1) and
+/// Permission for notifications, and the APNs device token. The low and the high reminder (plan §1) and
 /// the rising-fast and falling-fast ones (`TrendReminder`)
 /// come from the relay as ordinary alert pushes to that token; the change reminders
 /// (`ChangeReminderController`) are scheduled on the phone and need the permission only. Both

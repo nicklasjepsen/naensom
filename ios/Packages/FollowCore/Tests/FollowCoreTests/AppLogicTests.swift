@@ -294,6 +294,44 @@ final class FollowSettingsTests: XCTestCase {
         XCTAssertFalse(String(decoding: old.encoded(), as: UTF8.self).contains("autoStart"))
     }
 
+    func testTheLowAndTheHighReminderHaveTheirOwnSwitches() {
+        var settings = FollowSettings.load(nil)
+        for reminder in RangeReminder.allCases {
+            XCTAssertFalse(settings.isOn(reminder), "off until the user allows notifications")
+        }
+        XCTAssertFalse(settings.alertsOn)
+        XCTAssertFalse(settings.wantsRelayReminders)
+
+        settings.setOn(true, for: .high)
+        XCTAssertTrue(settings.isOn(.high))
+        XCTAssertFalse(settings.isOn(.low), "the other one does not move")
+        XCTAssertTrue(settings.alertsOn, "either one is what the relay's one switch means")
+        XCTAssertTrue(settings.wantsRelayReminders, "one reminder is enough to need the device token")
+        let kept = FollowSettings.load(settings.encoded())
+        XCTAssertEqual(kept, settings)
+        XCTAssertTrue(kept.isOn(.high))
+        XCTAssertFalse(kept.isOn(.low))
+
+        settings.setOn(false, for: .high)
+        XCTAssertFalse(settings.alertsOn)
+        XCTAssertFalse(FollowSettings.load(settings.encoded()).isOn(.high))
+    }
+
+    func testACopyWithTheOneSwitchTurnsBothRemindersOnOrOff() {
+        // A build before the two switches saved one, `alertsOn`: both reminders start where it was.
+        let on = FollowSettings.load(Data(#"{"alertsOn":true,"unit":"mgdL"}"#.utf8))
+        XCTAssertTrue(on.isOn(.low))
+        XCTAssertTrue(on.isOn(.high))
+        let off = FollowSettings.load(Data(#"{"alertsOn":false}"#.utf8))
+        XCTAssertFalse(off.isOn(.low))
+        XCTAssertFalse(off.isOn(.high))
+        // Once the two are saved they decide, whatever an old key still says.
+        let split = FollowSettings.load(Data(#"{"alertsOn":true,"lowAlertsOn":true,"highAlertsOn":false}"#.utf8))
+        XCTAssertTrue(split.isOn(.low))
+        XCTAssertFalse(split.isOn(.high))
+        XCTAssertFalse(String(decoding: on.encoded(), as: UTF8.self).contains(#""alertsOn""#), "the old key is not written again")
+    }
+
     func testTrendRemindersAreOffWithTheirDefaultLevels() {
         let settings = FollowSettings.load(nil)
         for reminder in TrendReminder.allCases {

@@ -265,6 +265,51 @@ describe("POST /api/live/register: update", () => {
     });
   });
 
+  it("stores the low and the high reminder's own switches, both on for an app that sends neither", async () => {
+    // The create body is an older app's: one switch for both.
+    const h = await created();
+    expect(h.store.rows.get(ID)).toMatchObject({
+      alertsOn: true,
+      lowAlertsOn: true,
+      highAlertsOn: true,
+    });
+    const { nightscoutToken: _token, ...keep } = body;
+    const update = (fields: Record<string, unknown>) =>
+      h.register(request({ ...keep, subscriptionId: ID, ...fields }, auth));
+    await update({ lowAlertsOn: true, highAlertsOn: false });
+    expect(h.store.rows.get(ID)).toMatchObject({
+      alertsOn: true,
+      lowAlertsOn: true,
+      highAlertsOn: false,
+    });
+    await update({ alertsOn: false, lowAlertsOn: false, highAlertsOn: false });
+    expect(h.store.rows.get(ID)).toMatchObject({
+      alertsOn: false,
+      lowAlertsOn: false,
+      highAlertsOn: false,
+    });
+    // Back on an older app: its one switch stands for both again.
+    await update({});
+    expect(h.store.rows.get(ID)).toMatchObject({
+      alertsOn: true,
+      lowAlertsOn: true,
+      highAlertsOn: true,
+    });
+    const refused = await update({ highAlertsOn: "no" });
+    expect(refused.status).toBe(400);
+  });
+
+  it("creates a subscription with only one of the two reminders on", async () => {
+    const h = harness();
+    const response = await h.register(request({ ...body, lowAlertsOn: false, highAlertsOn: true }));
+    expect(response.status).toBe(200);
+    expect(h.store.rows.get(ID)).toMatchObject({
+      alertsOn: true,
+      lowAlertsOn: false,
+      highAlertsOn: true,
+    });
+  });
+
   it("stores the rising-fast and falling-fast levels, clears one sent as null, and keeps them when left out", async () => {
     const h = await created();
     expect(h.store.rows.get(ID)).toMatchObject({ risingFastMgdl: null, fallingFastMgdl: null });

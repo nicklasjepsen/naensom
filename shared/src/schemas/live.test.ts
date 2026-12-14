@@ -49,6 +49,21 @@ describe("LiveRegisterRequest", () => {
     }
   });
 
+  it("takes the low and the high reminder's own switches as a boolean or nothing", () => {
+    const plain = LiveRegisterRequest.parse(body);
+    expect(plain.lowAlertsOn).toBeUndefined();
+    expect(plain.highAlertsOn).toBeUndefined();
+    const parsed = LiveRegisterRequest.parse({ ...body, lowAlertsOn: true, highAlertsOn: false });
+    expect(parsed.lowAlertsOn).toBe(true);
+    expect(parsed.highAlertsOn).toBe(false);
+    for (const value of [null, 1, "true"]) {
+      expect(
+        LiveRegisterRequest.safeParse({ ...body, highAlertsOn: value }).success,
+        String(value),
+      ).toBe(false);
+    }
+  });
+
   it("takes the literal demo and an ISO time with an offset", () => {
     const parsed = LiveRegisterRequest.parse({
       ...body,

@@ -582,7 +582,12 @@ reading's time, the push tokens, the thresholds and the subscription's state. Mi
 reminders: the level each applies from (`risingFastMgdl`, `fallingFastMgdl`; null is off, which is
 what every existing row gets) and the last one sent (`lastTrendKind`, `lastTrendAt`). An app built
 before them leaves the levels out and the relay keeps what it has, so the order of releasing the
-poller and a new app build does not matter; the reminders start once both are out.
+poller and a new app build does not matter; the reminders start once both are out. Migration
+`0012_range_alerts` adds `lowAlertsOn` and `highAlertsOn`, both on for every existing row, so the
+low and the high reminder can each be turned off by itself while `alertsOn` is on. An app built
+before them sends `alertsOn` alone and gets both. Here the order matters once: an app build with
+the two switches needs the poller release that carries the migration, because an older relay reads
+only `alertsOn` and would send both reminders to a phone that has turned one of them off.
 
 - **What it needs.** The APNs key in Key Vault as `apns-key-p8` (`ios/README.md`). The Function
   App's identity already reads and writes the vault (Key Vault Secrets Officer), so `live-<id>`

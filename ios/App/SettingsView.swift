@@ -2,8 +2,8 @@ import FollowCore
 import SwiftUI
 import UIKit
 
-/// Settings (plan §3): unit, colour thresholds, Live Activity, the low/high reminders, the
-/// rising-fast and falling-fast reminders with their levels, change reminders, about,
+/// Settings (plan §3): unit, colour thresholds, Live Activity, the low and the high reminder each
+/// with its own switch, the rising-fast and falling-fast reminders with their levels, change reminders, about,
 /// the disclaimer, and "Remove this phone".
 struct SettingsView: View {
     @EnvironmentObject private var app: AppModel
@@ -81,7 +81,9 @@ struct SettingsView: View {
                 .onChange(of: ageStyle) { live.redraw() }
 
                 Section {
-                    Toggle(L("settings.alerts"), isOn: Binding(get: { follow.settings.alertsOn }, set: { app.setAlerts($0) }))
+                    ForEach(RangeReminder.allCases, id: \.self) { reminder in
+                        Toggle(Self.label(reminder), isOn: Binding(get: { follow.settings.isOn(reminder) }, set: { app.setRangeReminder(reminder, on: $0) }))
+                    }
                     if notifications.denied {
                         Button(L("settings.alerts.denied")) {
                             if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -90,6 +92,8 @@ struct SettingsView: View {
                         }
                         .font(.footnote)
                     }
+                } header: {
+                    Text(L("settings.alerts"))
                 } footer: {
                     Text(L("settings.alerts.footer"))
                 }
@@ -238,6 +242,13 @@ struct SettingsView: View {
             } onDecrement: {
                 app.stepTrendLevel(reminder, by: -1)
             }
+        }
+    }
+
+    private static func label(_ reminder: RangeReminder) -> String {
+        switch reminder {
+        case .low: return L("settings.alerts.low")
+        case .high: return L("settings.alerts.high")
         }
     }
 

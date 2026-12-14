@@ -183,7 +183,7 @@
       {
         "heading": "Påmindelser",
         "body": [
-          "Slår du dem til, får du en besked, når blodsukkeret går under lav eller over høj, og når der ikke er kommet nye målinger i 20 minutter. Beskederne følger lydløs og Fokus som alle andre beskeder.",
+          "Slår du dem til, får du en besked, når blodsukkeret går under lav eller over høj, og når der ikke er kommet nye målinger i 20 minutter. Lav og høj slås til hver for sig, så du kan have den ene uden den anden. Beskederne følger lydløs og Fokus som alle andre beskeder.",
           "Du kan også få en besked, når blodsukkeret stiger eller falder hurtigt (en enkelt eller en dobbelt pil). Hver af dem slås til for sig og har sit eget niveau: stiger hurtigt gælder kun over det ene, falder hurtigt kun under det andet. Der kommer højst én af hver slags på 30 minutter."
         ],
         "list": []

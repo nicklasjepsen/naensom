@@ -2,10 +2,10 @@
 // src/schemas/; JSON is NVarChar(Max) parsed with Zod (the SQL Server connector has no Json).
 // Foundation: 0001_foundation. Food: 0002_food. AI: 0003_ai. Theme: 0004_theme. Feel: 0005_feel.
 // Pump: 0006_pump. Live: 0007_live. Pump changes: 0008_pump_changes. Sensor: 0009_sensor. Sensor
-// grace: 0010_sensor_grace. Trend alerts: 0011_trend_alerts. Each migration's end state is kept as
-// a snapshot (foundation.prisma, food.prisma, ai.prisma, theme.prisma, feel.prisma, pump.prisma,
-// live.prisma, pump-changes.prisma, sensor.prisma, sensor-grace.prisma) so `prisma:check` can diff
-// one step at a time.
+// grace: 0010_sensor_grace. Trend alerts: 0011_trend_alerts. Range alerts: 0012_range_alerts. Each
+// migration's end state is kept as a snapshot (foundation.prisma, food.prisma, ai.prisma,
+// theme.prisma, feel.prisma, pump.prisma, live.prisma, pump-changes.prisma, sensor.prisma,
+// sensor-grace.prisma, trend-alerts.prisma) so `prisma:check` can diff one step at a time.
 
 generator client {
   provider      = "prisma-client-js"
@@ -375,6 +375,8 @@ model PushSubscription {
 /// host name only, for support. The device secret is kept as its SHA-256 only.
 /// `risingFastMgdl` and `fallingFastMgdl` are the rising-fast and falling-fast reminders: the level
 /// each applies from, null when it is off.
+/// `alertsOn` is the low/high reminders as a whole; `lowAlertsOn` and `highAlertsOn` turn the low
+/// and the high one off each by itself while it is on.
 model LiveSubscription {
   id                String    @id @db.NVarChar(64)
   deviceSecretHash  String    @db.NVarChar(64)
@@ -393,6 +395,8 @@ model LiveSubscription {
   highMgdl          Int
   urgentHighMgdl    Int
   alertsOn          Boolean   @default(false)
+  lowAlertsOn       Boolean   @default(true)
+  highAlertsOn      Boolean   @default(true)
   lastAlertKind     String?   @db.NVarChar(10)
   lastAlertAt       DateTime?
   risingFastMgdl    Int?

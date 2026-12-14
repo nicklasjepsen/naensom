@@ -231,22 +231,23 @@ final class AppModel: ObservableObject {
         scheduleSync()
     }
 
-    /// Reminders on asks for notification permission first; without it the switch stays off.
-    func setAlerts(_ on: Bool) {
+    /// The low or the high reminder on asks for notification permission first; without it the
+    /// switch stays off. The other one is left as it is.
+    func setRangeReminder(_ reminder: RangeReminder, on: Bool) {
         guard on else {
-            follow.update { $0.alertsOn = false }
+            follow.update { $0.setOn(false, for: reminder) }
             scheduleSync()
             return
         }
         Task {
             let allowed = await notifications.requestPermission()
-            follow.update { $0.alertsOn = allowed }
+            follow.update { $0.setOn(allowed, for: reminder) }
             scheduleSync()
         }
     }
 
     /// A rising-fast or falling-fast reminder on asks for notification permission first, like the
-    /// low/high ones; without it the switch stays off.
+    /// low and the high one; without it the switch stays off.
     func setTrendReminder(_ reminder: TrendReminder, on: Bool) {
         guard on else {
             follow.update { $0.setOn(false, for: reminder) }

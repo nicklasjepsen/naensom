@@ -56,6 +56,8 @@ function row(fields: Partial<LiveRow> = {}): LiveRow {
     highMgdl: 180,
     urgentHighMgdl: 260,
     alertsOn: true,
+    lowAlertsOn: true,
+    highAlertsOn: true,
     lastAlertKind: null,
     lastAlertAt: null,
     risingFastMgdl: null,
@@ -459,6 +461,38 @@ describe("checkSubscription: low/high reminders", () => {
     h.setEntries([{ date: T0 + 4 * min, mgdl: 60, direction: "SingleDown" }]);
     await checkSubscription(h.deps, must(h.get()));
     expect(h.sent).toHaveLength(1);
+  });
+
+  it("sends no high reminder with the high one off, and still the low one", async () => {
+    const r = row({ activityPushToken: null, activityStartedAt: null, highAlertsOn: false });
+    const h = harness([r], { entries: [entry(2, 250), entry(7, 240)] });
+    await checkSubscription(h.deps, r);
+    expect(h.sent).toHaveLength(0);
+    expect(h.get()?.lastAlertKind).toBeNull();
+    h.setNow(T0 + 5 * min);
+    h.setEntries([{ date: T0 + 4 * min, mgdl: 65, direction: "Flat" }]);
+    await checkSubscription(h.deps, must(h.get()));
+    expect(h.sent).toHaveLength(1);
+    expect(aps(must(h.sent[0]))).toMatchObject({
+      alert: { title: "Lav: 3,6 mmol/L · 1 min siden" },
+    });
+    expect(h.get()?.lastAlertKind).toBe("low");
+  });
+
+  it("sends the falling-fast reminder for a low reading when the low one is off", async () => {
+    const r = row({
+      activityPushToken: null,
+      activityStartedAt: null,
+      lowAlertsOn: false,
+      fallingFastMgdl: 126,
+    });
+    const h = harness([r], { entries: [entry(2, 65, "SingleDown"), entry(7, 80)] });
+    await checkSubscription(h.deps, r);
+    expect(h.sent).toHaveLength(1);
+    expect(aps(must(h.sent[0]))).toMatchObject({
+      alert: { title: "Falder hurtigt: 3,6 mmol/L · 2 min siden" },
+    });
+    expect(h.get()).toMatchObject({ lastAlertKind: null, lastTrendKind: "falling" });
   });
 
   it("adds the falling-fast reminder to a low that was already said", async () => {

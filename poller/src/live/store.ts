@@ -21,7 +21,11 @@ export interface LiveRow {
   lowMgdl: number;
   highMgdl: number;
   urgentHighMgdl: number;
+  /** The low/high reminders as a whole; off, the one for no new readings is off too. */
   alertsOn: boolean;
+  /** The low and the high reminder each by itself, while `alertsOn` is on. */
+  lowAlertsOn: boolean;
+  highAlertsOn: boolean;
   lastAlertKind: string | null;
   lastAlertAt: Date | null;
   /** The rising-fast reminder's level in mg/dL (it applies above it), or null when it is off. */

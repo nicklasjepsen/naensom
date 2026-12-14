@@ -4,7 +4,7 @@ import FoundationNetworking
 #endif
 
 /// Nænsom's push relay (plan §4): the server that keeps the Live Activity current with the app
-/// closed and sends the low/high, rising-fast and falling-fast reminders.
+/// closed and sends the low, high, rising-fast and falling-fast reminders.
 public enum RelayConfig {
     public static let baseURL = URL(string: "https://frejsi-poller-cniydvxtxktqa.azurewebsites.net/api")!
     public static let registerPath = "/live/register"
@@ -58,7 +58,9 @@ public struct RelayRegistration: Equatable, Sendable {
     public var apnsEnvironment: APNsEnvironment
     public var unit: GlucoseUnit
     public var thresholds: GlucoseThresholds
-    public var alertsOn: Bool
+    /// The low and the high reminder, each with its own switch.
+    public var lowAlertsOn: Bool
+    public var highAlertsOn: Bool
     /// The rising-fast and falling-fast reminders: the level each applies from, nil when it is off.
     public var risingFastMgdl: Int?
     public var fallingFastMgdl: Int?
@@ -68,10 +70,14 @@ public struct RelayRegistration: Equatable, Sendable {
     /// come back one at a time: it must never take the reminders' device token from the relay.
     public var keepsUnknownTokens = false
 
+    /// Either of the two is on: the one switch a relay from before they were split knows, and what
+    /// turns on the reminder for no new readings.
+    public var alertsOn: Bool { lowAlertsOn || highAlertsOn }
+
     public init(
         nightscoutUrl: String, nightscoutToken: String?, pushToStartToken: String?, activityPushToken: String?,
         activityStartedAt: Date?, deviceToken: String?, apnsEnvironment: APNsEnvironment, unit: GlucoseUnit,
-        thresholds: GlucoseThresholds, alertsOn: Bool, language: Language,
+        thresholds: GlucoseThresholds, lowAlertsOn: Bool, highAlertsOn: Bool, language: Language,
         risingFastMgdl: Int? = nil, fallingFastMgdl: Int? = nil
     ) {
         self.nightscoutUrl = nightscoutUrl
@@ -83,7 +89,8 @@ public struct RelayRegistration: Equatable, Sendable {
         self.apnsEnvironment = apnsEnvironment
         self.unit = unit
         self.thresholds = thresholds
-        self.alertsOn = alertsOn
+        self.lowAlertsOn = lowAlertsOn
+        self.highAlertsOn = highAlertsOn
         self.risingFastMgdl = risingFastMgdl
         self.fallingFastMgdl = fallingFastMgdl
         self.language = language
@@ -91,7 +98,7 @@ public struct RelayRegistration: Equatable, Sendable {
 
     /// The registration for the app's current state. With the Live Activity off the relay gets no
     /// activity tokens, so it can neither update nor restart one; with every reminder it sends off
-    /// (low/high, rising fast, falling fast) it gets no device token.
+    /// (low, high, rising fast, falling fast) it gets no device token.
     public static func make(
         source: FollowSource, settings: FollowSettings, thresholds: GlucoseThresholds, tokens: LivePushTokens,
         language: Language, environment: APNsEnvironment
@@ -107,7 +114,8 @@ public struct RelayRegistration: Equatable, Sendable {
             apnsEnvironment: environment,
             unit: settings.unit,
             thresholds: thresholds,
-            alertsOn: settings.alertsOn,
+            lowAlertsOn: settings.isOn(.low),
+            highAlertsOn: settings.isOn(.high),
             language: language,
             risingFastMgdl: settings.relayLevel(of: .risingFast),
             fallingFastMgdl: settings.relayLevel(of: .fallingFast)
@@ -250,7 +258,8 @@ public struct RelayClient: Sendable {
     /// Spells out every key the contract lists: absent `subscriptionId` on create and absent
     /// `nightscoutToken` on update; the tokens and `activityStartedAt` as `null` when there are
     /// none, or left out when the registration keeps the relay's (`keepsUnknownTokens`); the two
-    /// trend levels as `null` while their reminder is off.
+    /// trend levels as `null` while their reminder is off. `alertsOn` goes beside the low and the
+    /// high reminder's own switches: it is the only one a relay from before them reads.
     private struct RegisterBody: Encodable {
         let registration: RelayRegistration
         let subscriptionId: String?
@@ -258,7 +267,7 @@ public struct RelayClient: Sendable {
         enum CodingKeys: String, CodingKey {
             case subscriptionId, nightscoutUrl, nightscoutToken, pushToStartToken, activityPushToken,
                  activityStartedAt, deviceToken, apnsEnvironment, unit, thresholds, alertsOn, language,
-                 risingFastMgdl, fallingFastMgdl
+                 lowAlertsOn, highAlertsOn, risingFastMgdl, fallingFastMgdl
         }
 
         func encode(to encoder: Encoder) throws {
@@ -288,6 +297,8 @@ public struct RelayClient: Sendable {
             try c.encode(r.unit, forKey: .unit)
             try c.encode(r.thresholds, forKey: .thresholds)
             try c.encode(r.alertsOn, forKey: .alertsOn)
+            try c.encode(r.lowAlertsOn, forKey: .lowAlertsOn)
+            try c.encode(r.highAlertsOn, forKey: .highAlertsOn)
             try c.encode(r.risingFastMgdl, forKey: .risingFastMgdl)
             try c.encode(r.fallingFastMgdl, forKey: .fallingFastMgdl)
             try c.encode(r.language.rawValue, forKey: .language)

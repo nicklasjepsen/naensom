@@ -108,6 +108,7 @@ describe("the database (SQL Server)", () => {
       "0009_sensor",
       "0010_sensor_grace",
       "0011_trend_alerts",
+      "0012_range_alerts",
     ]);
     // Nothing left between the migrated database and schema.prisma: exit code 0, no script.
     const diff = await schemaDiff(scratch.url, db);
@@ -160,6 +161,7 @@ describe("the database (SQL Server)", () => {
         "0009_sensor",
         "0010_sensor_grace",
         "0011_trend_alerts",
+        "0012_range_alerts",
       ]);
       const space = await olderDb.space.findUniqueOrThrow({ where: { id: "s-feel" } });
       expect(space.symptomKinds).toBe("[]");
@@ -227,6 +229,7 @@ describe("the database (SQL Server)", () => {
         "0009_sensor",
         "0010_sensor_grace",
         "0011_trend_alerts",
+        "0012_range_alerts",
       ]);
       // The four Space columns with their defaults.
       const space = await olderDb.space.findUniqueOrThrow({ where: { id: "s-pump" } });

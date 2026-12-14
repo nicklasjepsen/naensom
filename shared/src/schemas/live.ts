@@ -53,6 +53,11 @@ export const LiveSubscriptionId = z.string().regex(/^[a-z0-9-]{8,64}$/);
  * with the level it applies from: rising fast only above the one, falling fast only below the
  * other. `null` turns the reminder off; absent (an app built before they existed) keeps what the
  * relay has.
+ *
+ * `alertsOn` is the low/high reminders as a whole: off, the relay sends neither, nor the one for
+ * no new readings. `lowAlertsOn` and `highAlertsOn` turn the low and the high one off each by
+ * itself while `alertsOn` is on. An app built before them has one switch for both and leaves them
+ * out, which reads as on.
  */
 export const LiveRegisterRequest = z.object({
   subscriptionId: LiveSubscriptionId.optional(),
@@ -66,6 +71,8 @@ export const LiveRegisterRequest = z.object({
   unit: LiveUnit,
   thresholds: LiveThresholds,
   alertsOn: z.boolean(),
+  lowAlertsOn: z.boolean().optional(),
+  highAlertsOn: z.boolean().optional(),
   risingFastMgdl: mgdl.nullable().optional(),
   fallingFastMgdl: mgdl.nullable().optional(),
   language: LiveLanguage,

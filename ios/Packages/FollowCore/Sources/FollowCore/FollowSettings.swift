@@ -8,8 +8,10 @@ public struct FollowSettings: Codable, Equatable, Sendable {
     /// On by default after onboarding (plan §3). On means one is always showing: the app starts one
     /// at launch and on every return to the foreground when none is running.
     public var liveActivityOn: Bool
-    /// Off until the user turns it on and allows notifications.
-    public var alertsOn: Bool
+    /// The low and the high reminder (`RangeReminder`), each with its own switch: off until the
+    /// user turns it on and allows notifications.
+    public var lowAlertsOn: Bool
+    public var highAlertsOn: Bool
     public var curveWindow: CurveWindow
     /// How many days the reservoir and the site last before the countdown says they are due.
     public var cartridgeDays: Int
@@ -28,6 +30,7 @@ public struct FollowSettings: Codable, Equatable, Sendable {
 
     public static let defaults = FollowSettings(unit: .mmolL, liveActivityOn: true, alertsOn: false, curveWindow: .sixHours)
 
+    /// `alertsOn` turns the low and the high reminder on or off together.
     public init(
         unit: GlucoseUnit, liveActivityOn: Bool, alertsOn: Bool, curveWindow: CurveWindow,
         cartridgeDays: Int = PumpCountdown.defaultDays, cannulaDays: Int = PumpCountdown.defaultDays,
@@ -38,7 +41,8 @@ public struct FollowSettings: Codable, Equatable, Sendable {
     ) {
         self.unit = unit
         self.liveActivityOn = liveActivityOn
-        self.alertsOn = alertsOn
+        self.lowAlertsOn = alertsOn
+        self.highAlertsOn = alertsOn
         self.curveWindow = curveWindow
         self.cartridgeDays = Self.clampDays(cartridgeDays)
         self.cannulaDays = Self.clampDays(cannulaDays)
@@ -93,8 +97,13 @@ public struct FollowSettings: Codable, Equatable, Sendable {
 
     /// A copy saved by an earlier build may still hold `autoStartLiveActivity`; it is ignored.
     private enum CodingKeys: String, CodingKey {
-        case unit, liveActivityOn, alertsOn, curveWindow, cartridgeDays, cannulaDays, sensorDays, sensorGraceHours, changeRemindersOn
+        case unit, liveActivityOn, lowAlertsOn, highAlertsOn, curveWindow, cartridgeDays, cannulaDays, sensorDays, sensorGraceHours, changeRemindersOn
         case risingFastOn, risingFastMgdl, fallingFastOn, fallingFastMgdl
+    }
+
+    /// What a build with one switch for the low and the high reminder saved.
+    private enum EarlierKeys: String, CodingKey {
+        case alertsOn
     }
 
     public init(from decoder: Decoder) throws {
@@ -102,7 +111,10 @@ public struct FollowSettings: Codable, Equatable, Sendable {
         let fallback = Self.defaults
         unit = (try? container.decodeIfPresent(GlucoseUnit.self, forKey: .unit)) ?? fallback.unit
         liveActivityOn = (try? container.decodeIfPresent(Bool.self, forKey: .liveActivityOn)) ?? fallback.liveActivityOn
-        alertsOn = (try? container.decodeIfPresent(Bool.self, forKey: .alertsOn)) ?? fallback.alertsOn
+        // A copy from a build with the one switch: each reminder starts where that switch was.
+        let both = (try? decoder.container(keyedBy: EarlierKeys.self).decodeIfPresent(Bool.self, forKey: .alertsOn)) ?? fallback.alertsOn
+        lowAlertsOn = (try? container.decodeIfPresent(Bool.self, forKey: .lowAlertsOn)) ?? both
+        highAlertsOn = (try? container.decodeIfPresent(Bool.self, forKey: .highAlertsOn)) ?? both
         curveWindow = (try? container.decodeIfPresent(CurveWindow.self, forKey: .curveWindow)) ?? fallback.curveWindow
         cartridgeDays = Self.clampDays((try? container.decodeIfPresent(Int.self, forKey: .cartridgeDays)) ?? fallback.cartridgeDays)
         cannulaDays = Self.clampDays((try? container.decodeIfPresent(Int.self, forKey: .cannulaDays)) ?? fallback.cannulaDays)

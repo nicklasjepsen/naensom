@@ -5,12 +5,19 @@ import type { LiveAlertKind, LiveTrendKind } from "@naensom/shared";
  * reading crosses below the low or above the high threshold, again after 30 minutes if it is still
  * out of range, and one alert when the newest reading is 20 minutes old. A reading back in range
  * resets it, so the next crossing alerts again.
+ *
+ * `alertsOn` is all of it. The low and the high reminder can each be turned off by itself
+ * (`lowAlertsOn`, `highAlertsOn`, owner 2026-12-14): a reading past a threshold whose reminder is
+ * off counts as in range, so it sends nothing and resets like one. The alert for no new readings
+ * goes with `alertsOn`, whichever of the two is on.
  */
 export const ALERT_REPEAT_MS = 30 * 60_000;
 export const STALE_ALERT_AFTER_MS = 20 * 60_000;
 
 export interface AlertState {
   alertsOn: boolean;
+  lowAlertsOn: boolean;
+  highAlertsOn: boolean;
   deviceToken: string | null;
   lowMgdl: number;
   highMgdl: number;
@@ -36,7 +43,11 @@ export function decideAlert(
   }
   if (newest === undefined) return null;
   const kind: LiveAlertKind | null =
-    newest.mgdl < state.lowMgdl ? "low" : newest.mgdl > state.highMgdl ? "high" : null;
+    state.lowAlertsOn && newest.mgdl < state.lowMgdl
+      ? "low"
+      : state.highAlertsOn && newest.mgdl > state.highMgdl
+        ? "high"
+        : null;
   if (kind === null) return state.lastAlertKind === null ? null : { reset: true };
   if (state.lastAlertKind !== kind) return { send: kind };
   const last = state.lastAlertAt?.getTime();

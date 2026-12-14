@@ -178,7 +178,16 @@ function settingsFrom(data: LiveRegisterRequest): LivePatch {
     highMgdl: data.thresholds.highMgdl,
     urgentHighMgdl: data.thresholds.urgentHighMgdl,
     alertsOn: data.alertsOn,
+    ...rangeSwitchesFrom(data),
   };
+}
+
+/**
+ * The low and the high reminder's own switches. An app built before them has one switch for both
+ * and sends neither field: both are on then, and `alertsOn` alone decides.
+ */
+function rangeSwitchesFrom(data: LiveRegisterRequest) {
+  return { lowAlertsOn: data.lowAlertsOn ?? true, highAlertsOn: data.highAlertsOn ?? true };
 }
 
 export function createLiveRegisterHandler(deps: RegisterDeps) {
@@ -247,6 +256,7 @@ export function createLiveRegisterHandler(deps: RegisterDeps) {
       highMgdl: data.thresholds.highMgdl,
       urgentHighMgdl: data.thresholds.urgentHighMgdl,
       alertsOn: data.alertsOn,
+      ...rangeSwitchesFrom(data),
       lastAlertKind: null,
       lastAlertAt: null,
       risingFastMgdl: data.risingFastMgdl ?? null,

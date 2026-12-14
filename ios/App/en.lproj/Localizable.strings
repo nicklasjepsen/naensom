@@ -67,7 +67,9 @@
 "settings.live" = "Live Activity";
 "settings.live.footer" = "Shows the glucose on the lock screen and in the Dynamic Island, kept up to date by nænsom's server even when the app is closed. While it is on, it starts again whenever the app opens and none is showing.";
 "settings.alerts" = "Low and high reminders";
-"settings.alerts.footer" = "A notification when the glucose goes below low or above high, and when no new readings have come for 20 minutes. It is a reminder: it follows silent mode and Focus like any notification, and it does not replace the CGM app's alarms.";
+"settings.alerts.low" = "Low";
+"settings.alerts.high" = "High";
+"settings.alerts.footer" = "A notification when the glucose goes below low or above high, for each of the two you have turned on. With at least one on, there is also a notification when no new readings have come for 20 minutes. It is a reminder: it follows silent mode and Focus like any notification, and it does not replace the CGM app's alarms.";
 "settings.alerts.denied" = "Notifications are off for nænsom. Allow them in Settings.";
 "settings.trend" = "Reminders for fast changes";
 "settings.trend.rising" = "Rising fast";

@@ -74,6 +74,8 @@ final class RelayClientTests: XCTestCase {
         XCTAssertEqual(body["apnsEnvironment"] as? String, "sandbox")
         XCTAssertEqual(body["unit"] as? String, "mmolL")
         XCTAssertEqual(body["alertsOn"] as? Bool, true)
+        XCTAssertEqual(body["lowAlertsOn"] as? Bool, true)
+        XCTAssertEqual(body["highAlertsOn"] as? Bool, true)
         XCTAssertEqual(body["language"] as? String, "da")
         let thresholds = try XCTUnwrap(body["thresholds"] as? [String: Any])
         XCTAssertEqual(thresholds["urgentLowMgdl"] as? Int, 55)
@@ -86,8 +88,43 @@ final class RelayClientTests: XCTestCase {
         XCTAssertEqual(Set(body.keys), [
             "nightscoutUrl", "nightscoutToken", "pushToStartToken", "activityPushToken", "activityStartedAt",
             "deviceToken", "apnsEnvironment", "unit", "thresholds", "alertsOn", "language",
-            "risingFastMgdl", "fallingFastMgdl",
+            "lowAlertsOn", "highAlertsOn", "risingFastMgdl", "fallingFastMgdl",
         ])
+    }
+
+    func testTheLowAndTheHighReminderAreSentEachWithItsOwnSwitch() throws {
+        var settings = FollowSettings(unit: .mmolL, liveActivityOn: true, alertsOn: false, curveWindow: .sixHours)
+        let tokens = LivePushTokens(pushToStart: "aa01", activity: "bb02", activityStartedAt: started, device: "cc03")
+        func body() throws -> [String: Any] {
+            let registration = RelayRegistration.make(
+                source: .nightscout(site: site, token: "fixture-token"), settings: settings,
+                thresholds: .nightscoutDefaults, tokens: tokens, language: .da, environment: .sandbox
+            )
+            return try json(RelayClient(transport: ScriptedTransport([])).registerRequest(registration, credentials: nil))
+        }
+        // Both off: no reminder, and no device token for the relay to send one to.
+        var sent = try body()
+        XCTAssertEqual(sent["alertsOn"] as? Bool, false)
+        XCTAssertEqual(sent["lowAlertsOn"] as? Bool, false)
+        XCTAssertEqual(sent["highAlertsOn"] as? Bool, false)
+        XCTAssertTrue(sent["deviceToken"] is NSNull)
+
+        // Only low: `alertsOn` is on with it, since the reminder for no new readings goes with either.
+        settings.setOn(true, for: .low)
+        sent = try body()
+        XCTAssertEqual(sent["alertsOn"] as? Bool, true)
+        XCTAssertEqual(sent["lowAlertsOn"] as? Bool, true)
+        XCTAssertEqual(sent["highAlertsOn"] as? Bool, false)
+        XCTAssertEqual(sent["deviceToken"] as? String, "cc03")
+
+        // Only high.
+        settings.setOn(false, for: .low)
+        settings.setOn(true, for: .high)
+        sent = try body()
+        XCTAssertEqual(sent["alertsOn"] as? Bool, true)
+        XCTAssertEqual(sent["lowAlertsOn"] as? Bool, false)
+        XCTAssertEqual(sent["highAlertsOn"] as? Bool, true)
+        XCTAssertEqual(sent["deviceToken"] as? String, "cc03")
     }
 
     func testATrendReminderSendsItsLevelAndTheDeviceToken() throws {

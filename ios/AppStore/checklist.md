@@ -29,7 +29,9 @@ legal judgement, or his name.
   - [x] **Apple Watch Smart Stack and CarPlay** (the owner tried CarPlay, 2026-11-20): the Live Activity's small family is declared
         (`LiveActivity/GlucoseLiveActivity.swift`). It appears there from iOS 18 (Watch) and iOS 26
         (CarPlay). Check once in Xcode's CarPlay simulator.
-  - [ ] **Low and high reminders**: the relay sends them in production.
+  - [ ] **Low and high reminders**: the relay sends them in production. Each has its own switch from
+        the release that carries migration `0012_range_alerts`; that release goes out before the app
+        build with the two switches.
   - [ ] **Rising-fast and falling-fast reminders**: the relay sends them in production (it needs the
         release that carries migration `0011_trend_alerts`).
 - [ ] **TestFlight on the owner's own iPhone** for a few days (plan §7, stage 6), including the push
