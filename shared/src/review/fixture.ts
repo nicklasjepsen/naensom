@@ -84,10 +84,17 @@ export function fortnightSource(
         minutes: 30,
       });
     }
+    const settings = day < (earlier?.days ?? 0) && earlier ? earlier.profile : profile;
     for (const bolus of fortnight.boluses?.(day) ?? []) {
+      // A meal's bolus is what the pump's calculator gives for its carbs on that day's carb ratio,
+      // so the records agree with the settings they are held against.
+      const ratio = [...settings.carbRatio].reverse().find((e) => e.minute <= bolus.minute)?.value;
       boluses.push({
         ts: start + day * DAY + bolus.minute * MINUTE,
-        units: bolus.units,
+        units:
+          bolus.carbs !== undefined && ratio !== undefined
+            ? Math.round((bolus.carbs / ratio) * 10) / 10
+            : bolus.units,
         carbs: bolus.carbs ?? null,
         automatic: bolus.automatic ?? false,
       });

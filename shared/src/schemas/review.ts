@@ -163,7 +163,8 @@ export const ReviewDay = z.strictObject({
     .array(
       z.strictObject({
         at: ReviewClock,
-        units: z.number().positive(),
+        /** As the pump recorded it; a very small one rounds to 0. */
+        units: z.number().nonnegative(),
         /** The carbs the pump's calculator was given, or null for a bolus without any. */
         carbs: z.number().nullable(),
         /** One the pump gave by itself. */

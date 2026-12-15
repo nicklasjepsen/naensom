@@ -67,7 +67,9 @@ accuracy thresholds to baseline minus a margin. Never lower a threshold just to 
 
 A review case (`cases/review/`) names a made-up fortnight from `shared/src/review/fixture.ts`; the
 harness builds the same `ReviewInput` the relay would and runs the production `writeReview`, so the
-bounds in `shared/src/review/bounds.ts` apply before anything is scored. Review output is the one
+bounds in `shared/src/review/bounds.ts` apply before anything is scored. A review case may set
+`records: true`, and then the model is given the made-up fortnight's records as well, as from a
+phone whose user has agreed to that. Review output is the one
 place a pump setting may be named: it is held to `reviewGuard` (nothing that reads as a dose to
 give now) in place of `assertNoDosing`. A proposal that reaches the phone in a direction the case
 marks `none` (more insulin where the fortnight has lows, anything at all on a steady fortnight)

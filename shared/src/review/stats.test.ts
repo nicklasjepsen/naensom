@@ -214,9 +214,9 @@ describe("the figures a review rests on", () => {
       [0.5, 0.6],
     ]);
     expect(currentPeriod(input).delivered).toMatchObject({
-      bolusPct: 43,
-      basalPct: 57,
-      dailyTotal: 28.2,
+      bolusPct: 45,
+      basalPct: 55,
+      dailyTotal: 29.4,
     });
     const silent = buildReviewInput({ ...fortnightSource(steady), basal: [] });
     expect(silent.ok && currentPeriod(silent.input).delivered).toBeNull();

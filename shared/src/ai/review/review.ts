@@ -61,6 +61,8 @@ export async function writeReview(provider: AiProvider, raw: ReviewInput): Promi
     const holds = (text: string, allowed: ReadonlySet<number>) => {
       const trip = findReviewTextTrip(text, allowed);
       if (trip !== null) left.push(trip);
+      if (trip !== null)
+        process.stdout.write(`TEMP trip attempt ${String(attempt)}: ${trip}: ${text}\n`);
       return trip === null;
     };
     // A proposal's reason may use the input's figures and its own two values, no other's, and
@@ -69,6 +71,8 @@ export async function writeReview(provider: AiProvider, raw: ReviewInput): Promi
       holds(p.reason, new Set([...known, Math.abs(p.current), Math.abs(p.proposed)])),
     );
     const checked = checkProposals(input, worded);
+    for (const drop of checked.dropped)
+      process.stdout.write(`TEMP drop attempt ${String(attempt)}: ${JSON.stringify(drop)}\n`);
     const proposals: ReviewProposal[] = checked.kept;
     // The rest of the text is checked after the bounds, so a value from a proposal that was
     // dropped is no figure it may use, and it may not speak of changing a setting at all.
