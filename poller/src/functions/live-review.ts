@@ -15,10 +15,13 @@ import { PrismaLiveStore } from "../live/store";
 const REVIEW_REQUEST_LIMIT = { max: 12, windowMs: 60 * 60_000 } as const;
 
 /**
- * One model call's deadline. A review asks at most twice, and the answer has to leave inside
- * Azure's 230 seconds for an HTTP function, the site read included.
+ * One model call's deadline. The answer has to leave inside Azure's 230 seconds for an HTTP
+ * function, the site read included, so a review asks a second time only when the first answer
+ * came within `REVIEW_RETRY_WITHIN_MS` (70 s): 70 + 125 leaves the site read its 20 seconds and more.
+ * With the fourteen days' records in the input one answer took up to 94 seconds in the evals
+ * (2026-12-15, high effort).
  */
-const MODEL_TIMEOUT_MS = 90_000;
+const MODEL_TIMEOUT_MS = 125_000;
 
 const requests = new RateLimiter(REVIEW_REQUEST_LIMIT.max, REVIEW_REQUEST_LIMIT.windowMs);
 const store = new PrismaLiveStore(prisma);

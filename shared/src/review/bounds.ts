@@ -1,11 +1,13 @@
 import type { LiveUnit } from "../schemas/live";
 import {
+  currentPeriod,
   REVIEW_BLOCK_HOURS,
   REVIEW_HIGH_PCT,
   REVIEW_LOW_DAYS,
   REVIEW_MAX_CHANGE_PCT,
   REVIEW_MAX_PROPOSALS,
   REVIEW_MIN_COVERAGE_PCT,
+  REVIEW_MIN_SETTINGS_DAYS,
   type ReviewAnswerProposal,
   type ReviewBlock,
   type ReviewInput,
@@ -18,8 +20,14 @@ import { blocksOf, minuteOf } from "./stats";
  * What a proposal has to hold before it reaches a phone (plan 2026-12-14-ios-advisory-review §4).
  * The model writes proposals; this code, not the model, decides which of them are shown. Each rule
  * drops the proposal, and the review says how many were dropped.
+ *
+ * A proposal changes the settings today, so it is held to the figures of the days the pump ran on
+ * them (`currentPeriod`) and to no others: what happened under last week's settings is not
+ * evidence about these.
  */
 export type DropRule =
+  /** The settings today have been in force for fewer than seven whole days. */
+  | "settings-too-new"
   /** No segment of that setting starts at the time the proposal names. */
   | "unknown-segment"
   /** The value it calls today's is not the profile's. */
@@ -81,7 +89,7 @@ function blocksAround(input: ReviewInput, from: string, to: string) {
   const around = [...new Set([...covered, (last + 1) % count])];
   const pick = (indexes: number[]) =>
     indexes.flatMap((index) => {
-      const block = input.blocks[index];
+      const block = currentPeriod(input).blocks[index];
       return block === undefined ? [] : [block];
     });
   return { covered: pick(covered), around: pick(around) };
@@ -124,9 +132,10 @@ function checkOne(
 }
 
 /**
- * Checks every proposal against the figures it was made from. Lows come first: while any block
- * has lows on two or more of the days, a proposal for more insulin anywhere is kept only beside a
- * kept proposal for less insulin where the lows are.
+ * Checks every proposal against the figures of the days under the settings today. None is kept
+ * while those settings are newer than seven days. Lows come first: while any block has lows on two
+ * or more of the days, a proposal for more insulin anywhere is kept only beside a kept proposal
+ * for less insulin where the lows are.
  */
 export function checkProposals(
   input: ReviewInput,
@@ -135,6 +144,13 @@ export function checkProposals(
   const kept: { source: ReviewAnswerProposal; proposal: ReviewProposal }[] = [];
   const dropped: CheckedProposals["dropped"] = [];
   const seen = new Set<string>();
+  const current = currentPeriod(input);
+  if (current.days < REVIEW_MIN_SETTINGS_DAYS) {
+    return {
+      kept: [],
+      dropped: proposals.map((proposal) => ({ proposal, rule: "settings-too-new" })),
+    };
+  }
   for (const proposal of proposals) {
     const key = `${proposal.setting}@${proposal.from}`;
     if (seen.has(key)) {
@@ -148,7 +164,7 @@ export function checkProposals(
   }
 
   let passed = kept;
-  if (input.blocks.some(hasLows) && !kept.some(({ proposal }) => !meansMoreInsulin(proposal))) {
+  if (current.blocks.some(hasLows) && !kept.some(({ proposal }) => !meansMoreInsulin(proposal))) {
     for (const { source } of kept) dropped.push({ proposal: source, rule: "lows-first" });
     passed = [];
   }

@@ -62,7 +62,7 @@ PÅMINDELSER VED LAV OG HØJ
 Hvis du vil, sender nænsom en besked, når blodsukkeret går under lav eller over høj, og når der ikke er kommet nye målinger i 20 minutter. Du kan også få en besked, når det stiger hurtigt over eller falder hurtigt under et niveau, du selv vælger. Det er en påmindelse: den følger lydløs og Fokus som alle andre beskeder og erstatter ikke CGM-appens alarmer.
 
 GENNEMGANG (KUN FOR NOGLE SIDER)
-For de Nightscout-sider, som den, der driver nænsoms server, har åbnet for, har nænsom en gennemgang. Når du beder om den, ser en AI-model på tal, der er regnet ud af de seneste 14 dage, og fortæller, hvad tallene viser. Den kan komme med forslag til ændringer i pumpens indstillinger, som I kan gå igennem med jeres diabetesteam. Hvert forslag holdes inden for faste grænser, som nænsom selv tjekker. nænsom ændrer ikke noget på pumpen og foreslår aldrig, hvad der skal gives nu, til et måltid eller et højt blodsukker. For alle andre sider findes gennemgangen ikke, og appen viser ingen knap til den.
+For de Nightscout-sider, som den, der driver nænsoms server, har åbnet for, har nænsom en gennemgang. Når du beder om den og har sagt ja til det i appen, ser en AI-model på de seneste 14 dage fra siden (glukosemålingerne og det, pumpen har registreret) og på tal, der er regnet ud af dem, og fortæller, hvad tallene viser. Den kan komme med forslag til ændringer i pumpens indstillinger, som I kan gå igennem med jeres diabetesteam. Hvert forslag holdes inden for faste grænser, som nænsom selv tjekker. nænsom ændrer ikke noget på pumpen og foreslår aldrig, hvad der skal gives nu, til et måltid eller et højt blodsukker. For alle andre sider findes gennemgangen ikke, og appen viser ingen knap til den.
 
 GODT AT VIDE
 • nænsom viser data fra jeres egen Nightscout-side. Den læser kun og ændrer aldrig noget på siden.
@@ -72,7 +72,7 @@ GODT AT VIDE
 • Hver måling vises med sin alder, så en gammel værdi aldrig ligner en ny.
 
 PRIVATLIV
-Sidens adresse og tokenet ligger på din telefon og hos nænsoms server i Vesteuropa, som holder Live Activity opdateret. Serveren gemmer ingen målinger, kun tidspunktet for den seneste. Beder du om en gennemgang, læser serveren de seneste 14 dage fra siden, regner tal ud af dem og sender tallene og pumpens indstillinger til en AI-tjeneste; hverken målinger eller gennemgangen bliver gemt på serveren. Ingen reklamer og ingen sporing. Med "Fjern denne telefon" i Indstillinger sletter du det hele igen med ét tryk.
+Sidens adresse og tokenet ligger på din telefon og hos nænsoms server i Vesteuropa, som holder Live Activity opdateret. Serveren gemmer ingen målinger, kun tidspunktet for den seneste. Beder du om en gennemgang, læser serveren de seneste 14 dage fra siden og sender dem til en AI-tjeneste, når du har sagt ja til det i appen: glukosemålingerne, det, pumpen har registreret, pumpens indstillinger og de tal, serveren regner ud af dem, uden navn, adresse eller token. Hverken målinger eller gennemgangen bliver gemt på serveren. Ingen reklamer og ingen sporing. Med "Fjern denne telefon" i Indstillinger sletter du det hele igen med ét tryk.
 
 nænsom er gratis.
 ```

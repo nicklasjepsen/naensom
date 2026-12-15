@@ -220,7 +220,8 @@ own settings on the Function App like the other AI functions.
 **One request.**
 
 1. The client address is rate limited (12 requests an hour, `429 rate-limited`), the body is a
-   `LiveReviewRequest` (`subscriptionId`, the phone's IANA `timezone`), and `x-device-secret` must
+   `LiveReviewRequest` (`subscriptionId`, the phone's IANA `timezone`, and optionally `records`:
+   `true` once the phone's user has agreed that the 14 days themselves go to the AI service), and `x-device-secret` must
    match the subscription (`401 bad-device-secret`, also for an unknown id).
 2. One review at a time per phone; a second request while one runs is `429 rate-limited`.
 3. The demo gets a made-up review from `src/live/demo-review.json`: no site is read and no model is
@@ -229,20 +230,35 @@ own settings on the Function App like the other AI functions.
    `REVIEW_HOST_DAILY_CAP`), counted in `LiveReviewCall` (migration `0013_live_review`). The check here spares the site a read; the count that binds is made when the model is about to be asked, after the review's own row is written, so two requests at the same moment cannot both take the last place. Past it:
    `429 cap-reached`.
 5. `NightscoutReviewSource` (`shared/src/glucose/nightscout/review-source.ts`) reads 14 days of
-   entries, the boluses, the `Temp Basal` treatments and the newest profile, all through the
+   entries, the boluses, the `Temp Basal` treatments and the pump's profile with every change to
+   it inside those days (the profile documents and the profile switches), all through the
    allow-listed transport. A site that refuses or cannot be reached is `422 nightscout-refused` or
-   `422 nightscout-unreachable`; a site without a profile holding all three settings, or one where the reader cannot tell which profile is in use (a profile switch that scales the profile, names an unknown one or is older than the profile document; `review.profile-undecided` with the code), is `422 no-profile`.
+   `422 nightscout-unreachable`; a site without a profile holding all three settings, or one where the reader cannot tell which profile is in use (a profile switch that scales the profile, names an unknown one or is older than the profile document, or a profile document that cannot be read; `review.profile-undecided` with the code), is `422 no-profile`.
 6. `buildReviewInput` (`shared/src/review/stats.ts`) turns that into a `ReviewInput`: time in target,
    lows and highs per three-hour block in the phone's timezone, nights without a bolus, what
    happens after meals and after corrections, delivered against programmed basal, and the profile's
-   segments. Fewer than 14 days with readings for 70 % of the time is `409 too-little-data`. The
-   model is given this and nothing else: no reading, no bolus record, no address, no name.
+   segments. The pump's settings can change inside the 14 days, so every day, meal, correction and
+   night is counted under the settings the pump ran on at that time, and the figures come out once
+   for each set of settings (`periods`, at most four: today's last, and the others with a day or
+   more). A meal, a correction or a night whose hours cross a change of settings is left out. Fewer than 14 days with readings for 70 % of the time is `409 too-little-data`. The
+   model is given this and nothing else: no reading, no bolus record, no address, no name. The one
+   exception is a request with `records: true` (the app sends it, from TestFlight build 25, only
+   after the user has agreed on its consent screen; `CLAUDE.md`, "Hard rules", owner 2026-12-15):
+   the `ReviewInput` then also carries `data`, one `ReviewDay` per local day with `date`, `weekday`,
+   `glucose` (one value per five minutes from 00:00 in the phone's unit, null where the sensor gave
+   none), `boluses` (time of day, units, the carbs given to the pump's calculator or null, whether
+   the pump gave it by itself), `basal` (the delivered rate from each time it changes) and
+   `settings` (which period's settings the pump ran on). Still no address, no name, no token and
+   nothing else of the site. A request without the flag (an older build) is answered exactly as
+   before.
 7. `writeReview` (`shared/src/ai/review/review.ts`) asks the model for a `ReviewAnswer`, then the
-   code decides what reaches the phone. `checkProposals` (`shared/src/review/bounds.ts`) drops a
+   code decides what reaches the phone. `checkProposals` (`shared/src/review/bounds.ts`) holds a
+   proposal to the days under the settings today and to no others: none is kept while those
+   settings have been in force for fewer than seven whole days (`REVIEW_MIN_SETTINGS_DAYS`), and it drops a
    proposal unless its value today is the profile's own, the change is one step or more and at most
    10 %, there is evidence for its direction around its time, and no lows on two or more days speak
    against more insulin there; at most three are kept, and while there are lows anywhere, proposals
-   are kept only beside one for less insulin. A sentence with a figure that is not in the input, an obligation word or anything that reads as a dose to give now (an amount of units in digits or in words, a dose beside a word for this moment) is left out. No sentence may speak of changing a setting, a proposal's reason included (a proposal whose reason does is dropped): the change stands only in the proposal's own fields, which the bounds check. A value from a proposal that was dropped is not a figure the rest of the text may use. When that leaves
+   are kept only beside one for less insulin. A sentence with a figure that is not in the input, an obligation word or anything that reads as a dose to give now (an amount of units in digits or in words, a dose beside a word for this moment) is left out. With the records in the input the first of those catches much less: almost every plausible glucose value is then a figure in the input. The bounds do not read the records; they rest on the computed figures as before. No sentence may speak of changing a setting, a proposal's reason included (a proposal whose reason does is dropped): the change stands only in the proposal's own fields, which the bounds check. A value from a proposal that was dropped is not a figure the rest of the text may use. When that leaves
    nothing to say, the model is asked once more; then it is `502 ai-rejected`. A provider that
    cannot be reached is `503 ai-unavailable`.
 
@@ -251,15 +267,21 @@ host, provider, model, whether it succeeded, how long it took and when. Rows old
 are deleted on the next request. No figure, no setting and no word of a review is stored on the
 server or written to a log; the review lives on the phone that asked for it.
 
-**Logs.** `live.review` carries the subscription id, `code` (`ok`, `too-little-data`,
-`no-profile`) and, on `ok`, `count` (proposals kept). `live.review-unread` is a site that could not
+**Logs.** `live.review` carries the subscription id, `code` (`ok` for a review from the figures
+alone, `ok-records` for one where the model was also given the records, `too-little-data`,
+`no-profile`) and, on `ok` and `ok-records`, `count` (proposals kept). Nothing of the records is
+logged. `live.review-unread` is a site that could not
 be read, `live.review-failed` a model call that failed, `live.review-denied` a wrong device secret
 or an unknown id.
 
-**Time.** A model call has 90 seconds (`MODEL_TIMEOUT_MS`), so two calls and the site read stay
-inside the 230 seconds Azure gives an HTTP function. The app waits 180 seconds. The review asks
-the provider's insight model at high effort (on Anthropic, Claude Fable 5.2); the five eval
-reviews took 14 to 41 seconds each there, one call apiece (2026-12-15).
+**Time.** A model call has 125 seconds (`MODEL_TIMEOUT_MS`), and the model is asked a second time
+only when its first answer came within 70 seconds (`REVIEW_RETRY_WITHIN_MS`); a slower first
+answer stands as checked, with what the text rules left out left out. That keeps the answer and
+the site read inside the 230 seconds Azure gives an HTTP function. The app waits 235 seconds (180
+up to build 24). The review asks the provider's insight model at high effort (on Anthropic, Claude
+Fable 5.2). In the evals a review took 11 to 26 seconds from the figures alone and 33 to 55
+seconds with the records, one call apiece (2026-12-15; made-up fortnights of about 25,000
+characters, where a real fortnight's records are about three times that, so expect longer).
 
 ## What never reaches a log
 
@@ -323,9 +345,13 @@ is computed from for one Nightscout site (`NS_URL` and `NS_TOKEN`, or `NS_CREDEN
 the push test), so the figures can be held against the pump's own reports before anyone trusts a
 review built on them. `--timezone`, `--unit` and `--lang` set what the phone would send. With
 `--ask` and `LIVE_REVIEW_PROVIDER` (and that provider's key in the environment) it also asks the
-model and prints the review as the phone would get it, with what the checks left out. It runs on an
-operator's machine, never in the Function App, and it stores nothing. Its output is the person's
-health data: keep it out of issues, logs and chat.
+model and prints the review as the phone would get it, with what the checks left out. By default it
+prints the figures only; with `--records` it also prints `data`, the records a day at a time, as a
+phone whose user has agreed gets them sent to the model (and with `--ask` the model is then given
+them too). It runs on an operator's machine, never in the Function App, and it stores nothing. Its
+output is the person's health data: keep it out of issues, logs and chat. With `--records` it holds
+the person's readings, boluses and basal themselves, with their dates and times: treat it like
+them.
 
 ## Build
 

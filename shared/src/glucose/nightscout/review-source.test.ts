@@ -238,6 +238,87 @@ describe("NightscoutReviewSource", () => {
       }
     });
 
+    it("reads the profiles in use over the window: a new document when the pump's profile changes", async () => {
+      const before = { ...pumpProfile, defaultProfile: "Weekend", mills: to.getTime() - 20 * DAY };
+      const since = { ...pumpProfile, mills: to.getTime() - 6 * DAY };
+      const { source, calls } = site({ profile: () => [since, before] });
+      const data = await source.read(from, to);
+      expect(data.history.map((span) => [span.from, span.profile?.basal[0]?.value])).toEqual([
+        [from.getTime(), 0.2],
+        [to.getTime() - 6 * DAY, 0.45],
+      ]);
+      expect(data.profile?.basal[0]?.value).toBe(0.45);
+      // Nightscout sends ten documents unless asked for more.
+      const asked = calls.find((call) => call.url.pathname.endsWith("/profile.json"));
+      expect(asked?.url.searchParams.get("count")).toBe("50");
+    });
+
+    it("leaves the time before the oldest document untold, and one span for settings that did not change", async () => {
+      const first = { ...pumpProfile, mills: to.getTime() - 9 * DAY };
+      const rewritten = { ...pumpProfile, mills: to.getTime() - 3 * DAY };
+      const { source } = site({ profile: () => [rewritten, first] });
+      const data = await source.read(from, to);
+      expect(
+        data.history.map((span) => [span.from, span.profile?.basal[0]?.value ?? null]),
+      ).toEqual([
+        [from.getTime(), null],
+        [to.getTime() - 9 * DAY, 0.45],
+      ]);
+    });
+
+    it("follows the switches through the window, and leaves a span untold when it cannot say", async () => {
+      const rows = [
+        profileSwitch("Weekend", 10, { duration: 2 * 1440 }),
+        profileSwitch("Hverdag", 5, { duration: 1440, percentage: 80 }),
+      ];
+      // A document from long before the window, so only the switches move the profile.
+      const { source, lines } = site({
+        profile: () => [{ ...pumpProfile, mills: 1 }],
+        treatments: (url) =>
+          url.searchParams.get("find[eventType]") === "Profile Switch" ? rows : [],
+      });
+      const data = await source.read(from, to);
+      expect(
+        data.history.map((span) => [span.from, span.profile?.basal[0]?.value ?? null]),
+      ).toEqual([
+        [from.getTime(), 0.45],
+        [to.getTime() - 10 * DAY, 0.2],
+        [to.getTime() - 8 * DAY, 0.45],
+        [to.getTime() - 5 * DAY, null],
+        [to.getTime() - 4 * DAY, 0.45],
+      ]);
+      expect(data.profile?.basal[0]?.value).toBe(0.45);
+      // Only what holds now is worth a line in the log.
+      expect(lines.join("\n")).not.toContain("profile-undecided");
+    });
+
+    it("does not read past a profile document it cannot read", async () => {
+      const first = { ...pumpProfile, mills: 1 };
+      // A newer document with no store: the pump's profile changed and the site cannot say to what.
+      const broken = { defaultProfile: "Hverdag", mills: to.getTime() - 4 * DAY };
+      const { source, lines } = site({ profile: () => [broken, first] });
+      const data = await source.read(from, to);
+      expect(data.profile).toBeNull();
+      expect(
+        data.history.map((span) => [span.from, span.profile?.basal[0]?.value ?? null]),
+      ).toEqual([
+        [from.getTime(), 0.45],
+        [to.getTime() - 4 * DAY, null],
+      ]);
+      expect(lines.join("\n")).toContain("profile-unread");
+      // Read again later, the days under the unread document stay untold.
+      const later = { ...pumpProfile, mills: to.getTime() - 1 * DAY };
+      const healed = await site({ profile: () => [later, broken, first] }).source.read(from, to);
+      expect(healed.history.map((span) => span.profile?.basal[0]?.value ?? null)).toEqual([
+        0.45,
+        null,
+        0.45,
+      ]);
+      // One with no time at all could be in force at any moment.
+      const timeless = await site({ profile: () => [first, { store: 1 }] }).source.read(from, to);
+      expect(timeless).toMatchObject({ profile: null, history: [] });
+    });
+
     it("does not guess between several profiles when the document names no default", async () => {
       const { defaultProfile: _unused, ...unnamed } = pumpProfile;
       const { source } = site({ profile: () => [unnamed] });

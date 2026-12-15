@@ -11,12 +11,12 @@ All four are `GET`, all sent by `sendNightscoutRequest` in `transport.ts`, which
 path or method before `fetch` is called (the allow-list is `READ_ONLY_ENDPOINTS`). `POST`, `PUT` and
 `DELETE` on `treatments.json` are refused like any other write.
 
-| Call                       | Used for                                                                                                      |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `/api/v1/entries/sgv.json` | `NightscoutSource.fetchSince(since)`: `find[date][$gte]=<since in ms>&count=<n>`                              |
-| `/api/v1/treatments.json`  | `NightscoutPumpSource.fetchBolusesSince(since)`: see [Pump record](#pump-record)                              |
-| `/api/v1/profile.json`     | `NightscoutReviewSource.read(from, to)`: the newest profile document, see [Advisory review](#advisory-review) |
-| `/api/v1/verifyauth`       | `probe()` on both                                                                                             |
+| Call                       | Used for                                                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `/api/v1/entries/sgv.json` | `NightscoutSource.fetchSince(since)`: `find[date][$gte]=<since in ms>&count=<n>`                                     |
+| `/api/v1/treatments.json`  | `NightscoutPumpSource.fetchBolusesSince(since)`: see [Pump record](#pump-record)                                     |
+| `/api/v1/profile.json`     | `NightscoutReviewSource.read(from, to)`: the profile documents (`count=50`), see [Advisory review](#advisory-review) |
+| `/api/v1/verifyauth`       | `probe()` on both                                                                                                    |
 
 `count` is `ceil(minutes / 5)` of the window, at most 288: 6 for the cycle's 30-minute window, 288
 for the first run's day.
@@ -147,7 +147,15 @@ function and the local `review-figures` command, nowhere else, and it only reads
 - **Profile.** `GET /api/v1/profile.json`: the newest document's `defaultProfile` entry in `store`,
   with its `basal`, `carbratio` and `sens` arrays (`time` as `HH:MM`, `value`). `sens` in mmol/L is
   converted to mg/dL. A site without all three is read as having no profile, and the review answers `no-profile`.
-- **Which profile is in use.** `GET /api/v1/treatments.json` with `find[eventType]=Profile Switch`, the newest 20. The profile in use is the document's default unless a switch in force (not lapsed, at or before the window's end) names another profile of the store. The reader gives no profile, and logs `review.profile-undecided` with a code, when it cannot tell: a switch that scales or shifts the profile (`switch-scaled`), one naming a profile the store does not hold (`switch-unknown-profile`), one older than the document it would overrule (`switch-older-than-profile`), a switch it cannot read or twenty lapsed ones in a row (`switch-unread`), or a document with several profiles and no default. Every proposal starts from these values, so a guess is worse than no review.
+- **The profiles in use over the window.** The pump's profile can change inside the days a review
+  looks at, and each day is held against its own settings. The reader returns `history`: the
+  profile in use from the window's start and from every moment it can change (a profile document
+  beginning, a switch starting or lapsing), oldest first. An uploader such as tconnectsync writes
+  no switch: it writes a new profile document whose `defaultProfile` is the pump's active profile,
+  so the document in force at a moment is the newest that had begun. A span the reader cannot tell
+  (the reasons below, or time before the oldest document) is null, and its days are counted under
+  no settings. Nightscout sends ten documents unless asked, so the reader asks for 50.
+- **Which profile is in use.** `GET /api/v1/treatments.json` with `find[eventType]=Profile Switch`, the newest 20. The profile in use is the document's default unless a switch in force (not lapsed, at or before the window's end) names another profile of the store. The reader gives no profile, and logs `review.profile-undecided` with a code, when it cannot tell: a switch that scales or shifts the profile (`switch-scaled`), one naming a profile the store does not hold (`switch-unknown-profile`), one older than the document it would overrule (`switch-older-than-profile`), a switch it cannot read or twenty lapsed ones in a row (`switch-unread`), a profile document it cannot read (`profile-unread`: the pump's profile changed and the site cannot say to what), or a document with several profiles and no default. Every proposal starts from these values, so a guess is worse than no review.
 
 The fixtures for it are made up and written from the uploader's source, not captured from a site:
 the shape has not been checked against a real one.

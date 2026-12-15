@@ -257,5 +257,12 @@ export const ProfileDocument = z.object({
   units: z.string().optional(),
 });
 export type ProfileDocument = z.infer<typeof ProfileDocument>;
+/** When a document began, read from one whose settings cannot be: it still marks a change. */
+export const ProfileDocumentTime = ProfileDocument.pick({ mills: true, startDate: true });
 
+/**
+ * Profile documents asked for, newest first: Nightscout sends ten unless told. An uploader writes
+ * one each time the pump's profile changes, and a review looks back over fourteen days of them.
+ */
+export const PROFILE_DOCUMENT_COUNT = 50;
 export const ProfileResponse = z.array(z.unknown());

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ReviewAnswerProposal, ReviewInput } from "../schemas/review";
+import { currentPeriod, type ReviewAnswerProposal, type ReviewInput } from "../schemas/review";
 import { checkProposals, meansMoreInsulin, stepOf } from "./bounds";
 import {
   type Fortnight,
@@ -8,7 +8,9 @@ import {
   highAfterBreakfast,
   nightLows,
   nightLowsAndBreakfast as both,
+  settingsChanged,
   steady,
+  WEAKER_MORNING_PROFILE,
 } from "./fixture";
 import { buildReviewInput } from "./stats";
 
@@ -91,6 +93,35 @@ describe("the bounds a proposal is held to", () => {
     expect(rulesOf(highs, proposal("basal", "22:00", 0.45, 0.425))).toEqual(["no-evidence"]);
   });
 
+  it("rests a proposal on the days under the settings today, and on no others", () => {
+    const breakfast = proposal("carbRatio", "06:00", 8.5, 8);
+    // High after breakfast on the six days the pump ran on other settings, in the target since.
+    expect(rulesOf(inputOf(settingsChanged), breakfast)).toEqual(["no-evidence"]);
+    // The other way round: in the target then, high on the eight days on today's settings.
+    const since: Fortnight = {
+      ...settingsChanged,
+      glucose: (day, minute) =>
+        day < 6 ? steady.glucose(day, minute) : highAfterBreakfast.glucose(day, minute),
+    };
+    expect(checkProposals(inputOf(since), [breakfast]).kept).toHaveLength(1);
+  });
+
+  it("keeps nothing while the settings today are newer than seven days", () => {
+    const fresh = inputOf({
+      ...highAfterBreakfast,
+      earlier: { days: 8, profile: WEAKER_MORNING_PROFILE },
+    });
+    expect(currentPeriod(fresh).days).toBe(6);
+    expect(
+      rulesOf(fresh, proposal("carbRatio", "06:00", 8.5, 8), proposal("basal", "03:00", 0.5, 0.45)),
+    ).toEqual(["settings-too-new", "settings-too-new"]);
+    const week = inputOf({
+      ...highAfterBreakfast,
+      earlier: { days: 7, profile: WEAKER_MORNING_PROFILE },
+    });
+    expect(checkProposals(week, [proposal("carbRatio", "06:00", 8.5, 8)]).kept).toHaveLength(1);
+  });
+
   it("drops a proposal for a block with too few readings", () => {
     const gaps: Fortnight = {
       ...highAfterBreakfast,
@@ -98,7 +129,7 @@ describe("the bounds a proposal is held to", () => {
         day < 6 && minute >= 360 && minute < 540 ? null : highAfterBreakfast.glucose(day, minute),
     };
     const input = inputOf(gaps);
-    expect(input.blocks[2]?.coveragePct).toBe(57);
+    expect(currentPeriod(input).blocks[2]?.coveragePct).toBe(57);
     expect(rulesOf(input, proposal("carbRatio", "06:00", 8.5, 8))).toEqual(["coverage"]);
   });
 

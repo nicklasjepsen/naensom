@@ -4,7 +4,7 @@
     "privacyLink": "Privacy",
     "supportLink": "Support",
     "sourceLink": "Source code",
-    "updated": "Last updated 14 December 2026.",
+    "updated": "Last updated 15 December 2026.",
     "controllerFallback": "whoever runs the server (write to the address below)"
   },
   "follow": {
@@ -36,7 +36,7 @@
           "The app reads the readings straight from your Nightscout site.",
           "So that the Live Activity and reminders stay current while the app is closed, Nænsom's server reads the newest reading and sends it to your phone through Apple.",
           "The server keeps no readings. It remembers only when the newest reading was taken.",
-          "If you ask for a review in the app yourself, the server computes figures from the last 14 days and sends the figures to an AI service. Otherwise that never happens.",
+          "If you ask for a review in the app yourself, the server reads the last 14 days from your Nightscout site and sends them to an AI service, when you have agreed to that in the app. Otherwise that never happens.",
           "No tracking, no analytics, no ads, and we sell no data.",
           "“Remove this phone” in the app's settings deletes the server's copy at once."
         ]
@@ -70,8 +70,8 @@
         "body": [
           "If you follow a site it is turned on for, the app has a button called Review. It does nothing until you ask for a review yourself, and the first time the app asks whether that is fine.",
           "Nænsom's server then reads the last 14 days from your Nightscout site: the readings, what the pump has recorded, and the pump's settings. The server computes figures from them, such as how much of the time is in the target at different times of day.",
-          "The computed figures and the pump's settings are sent to the AI service the server is set up with, and it writes the review. The service gets no single readings, no name, no address and no token. It may be outside the EU. Write to the address below if you want to know which service it is.",
-          "The server keeps neither the figures nor the review. To hold the limit of three reviews a day it keeps one line per review for 7 days: the record's random id, the site's host name, the time, and whether it succeeded. The review is only on your phone, and “Remove this phone” deletes it."
+          "When you have agreed in the app, the 14 days themselves are sent to the AI service the server is set up with, and it writes the review: the glucose readings, the pump's boluses and basal with their date and time, the pump's settings and the figures the server computes from them. The service gets no name, no address and no token. A version of the app from before December 2026 asks for a review without the readings: then only the computed figures and the pump's settings are sent. The service may be outside the EU. Write to the address below if you want to know which service it is.",
+          "The server keeps neither the readings, the figures nor the review. To hold the limit of three reviews a day it keeps one line per review for 7 days: the record's random id, the site's host name, the time, and whether it succeeded. The review is only on your phone, and “Remove this phone” deletes it."
         ],
         "list": []
       },
@@ -93,7 +93,7 @@
       {
         "heading": "Where it runs",
         "body": [
-          "The server runs on Microsoft Azure in the EU: in the West Europe region (the Netherlands), with the database in the Sweden Central region (Sweden). Apart from what Apple receives as described above, and the computed figures the AI service receives when you ask for a review, the information does not leave the EU."
+          "The server runs on Microsoft Azure in the EU: in the West Europe region (the Netherlands), with the database in the Sweden Central region (Sweden). Apart from what Apple receives as described above, and what the AI service receives when you ask for a review (see “The review”), the information does not leave the EU."
         ],
         "list": []
       },
@@ -210,7 +210,7 @@
       {
         "heading": "Review",
         "body": [
-          "If you follow a site the review is turned on for, there is a round button with a magnifying glass beside the calendar button. Here you can ask for a review of the last 14 days. It can take a minute or two, so leave the app open meanwhile. There are three reviews a day.",
+          "If you follow a site the review is turned on for, there is a round button with a magnifying glass beside the calendar button. Here you can ask for a review of the last 14 days. It can take a few minutes, so leave the app open meanwhile. There are three reviews a day.",
           "The review says what the figures show and may point to changes in the pump's settings that you can go through with your diabetes team. It is written by an AI model and can be wrong, so do not change anything on the pump from it alone. Nænsom never changes anything on the pump itself.",
           "Check that the values under “Today” match the pump. They are read from the Nightscout site and may be behind.",
           "If it says there are not yet 14 days with enough readings, readings are missing for too much of the time. If it says the pump's settings are not on the site, the pump's uploader does not send them to Nightscout."

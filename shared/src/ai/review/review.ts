@@ -27,9 +27,21 @@ export interface WrittenReview {
  * use a value from a proposal that was dropped. When the first answer loses
  * anything to the text rules, the model is asked once more, with the rules repeated; the second
  * answer stands as checked. A review with no sentence left is refused.
+ *
+ * `retryWithinMs` is for a caller with a deadline of its own (the relay answers inside Azure's 230
+ * seconds): the model is asked once more only when the first answer came that fast. A slower
+ * first answer stands as checked, with what the rules left out left out.
  */
-export async function writeReview(provider: AiProvider, raw: ReviewInput): Promise<WrittenReview> {
+export async function writeReview(
+  provider: AiProvider,
+  raw: ReviewInput,
+  options: { retryWithinMs?: number; now?: () => number } = {},
+): Promise<WrittenReview> {
   const input = ReviewInput.parse(raw);
+  const now = options.now ?? Date.now;
+  const began = now();
+  const inTime = () =>
+    options.retryWithinMs === undefined || now() - began <= options.retryWithinMs;
   const known = reviewNumerals(input);
   for (let attempt = 0; attempt < 2; attempt += 1) {
     let answer: ReviewAnswer;
@@ -53,7 +65,8 @@ export async function writeReview(provider: AiProvider, raw: ReviewInput): Promi
       model = result.model;
     } catch (error) {
       // An answer the provider's guard or the schema refused is asked for once more.
-      if (error instanceof HttpError && error.code === "ai-rejected" && attempt === 0) continue;
+      if (error instanceof HttpError && error.code === "ai-rejected" && attempt === 0 && inTime())
+        continue;
       throw error;
     }
 
@@ -81,7 +94,7 @@ export async function writeReview(provider: AiProvider, raw: ReviewInput): Promi
     const textTrips = left.length;
     left.push(...checked.dropped.map((drop) => drop.rule));
 
-    if (attempt === 0 && (textTrips > 0 || observations.length === 0)) continue;
+    if (attempt === 0 && inTime() && (textTrips > 0 || observations.length === 0)) continue;
     if (observations.length === 0) throw new HttpError(502, "ai-rejected");
     const reason = answer.noProposalReason;
     return {

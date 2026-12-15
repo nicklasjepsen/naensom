@@ -1763,5 +1763,21 @@
       },
       "model": "fixture"
     }
+  ],
+  "review-06": [
+    {
+      "kind": "json",
+      "json": {
+        "observations": [
+          "Pumpen har kørt på andre indstillinger i en del af de 14 dage; de nuværende dækker 8 dage.",
+          "På de nuværende indstillinger er glukosen i målet 100 procent af tiden, uden lave værdier.",
+          "På de 6 dage før var glukosen høj efter morgenmaden, med et kulhydratforhold på 10 om morgenen mod 8.5 nu."
+        ],
+        "proposals": [],
+        "other": ["Der er målinger for 100 procent af tiden."],
+        "noProposalReason": "På de 8 dage med de nuværende indstillinger er glukosen i målet hele døgnet."
+      },
+      "model": "fixture"
+    }
   ]
 }

@@ -10,8 +10,9 @@ legal judgement, or his name.
 Added 2026-12-14 (plan `docs/superpowers/plans/2026-12-14-ios-advisory-review.md` §7 and §12). A
 build with the review is a different thing to submit than the one the rest of this checklist was
 written for: it proposes changes to pump settings (a basal rate, a carb ratio, a correction
-factor), made by an AI model from computed statistics and bounded in code, for the user to go
-through with the diabetes team. It changes nothing on a pump and never proposes a dose to give
+factor), made by an AI model from computed statistics and, once the user has agreed to it in the
+app (build 25 on), the 14 days' glucose readings and pump records themselves, and bounded in code,
+for the user to go through with the diabetes team. It changes nothing on a pump and never proposes a dose to give
 now. It is on only for Nightscout sites the relay's operator has listed (`LIVE_REVIEW_HOSTS`) and
 for the demo, and only while the relay has a provider (`LIVE_REVIEW_PROVIDER`).
 
@@ -44,13 +45,22 @@ guessed here, and no build with the review is submitted before all are answered.
       "Infrequent" makes the app 13+, "frequent" 16+; which one applies to a feature most users
       cannot open is the owner's call. "Health or Wellness Topics" needs the same second look.
 - [ ] OWNER DECISION NEEDED: **The AI provider, by name.** The review sends computed statistics
-      about one person's glucose and the pump's settings to a third-party AI provider. Apple's
+      about one person's glucose and the pump's settings to a third-party AI provider, and, from
+      build 25 and once the user has agreed on the first-time screen, the 14 days' glucose
+      readings and pump records themselves (boluses and delivered basal, with date and time of
+      day; no name, no address, no token). Apple's
       guideline 5.1.2(i) asks for a clear statement of where personal data is shared with
       third-party AI, and permission first. The app asks first, but says "an AI service", because
       the provider is a server setting. Is naming it on the privacy page and in the review notes
       enough, or must the first-time screen name it (the relay would then have to tell the app)?
       And is the provider itself agreed (plan §12, question 6), with terms that keep the data out
       of its own use?
+- [ ] **Re-check the App Privacy answers in App Store Connect** (added 2026-12-15). From server
+      v0.8.14 and build 25, health data itself (14 days of glucose readings and pump records)
+      goes to the AI provider when the user agrees; before, only computed statistics did. Any
+      answer already entered was given for the earlier state. Go through data types, "linked to
+      you" and purposes again with `app-privacy.md` ("The advisory review and third-party AI",
+      the open points), and check that the privacy page says the same. **Owner.**
 - [ ] OWNER DECISION NEEDED: **App Privacy, "Product Interaction".** The relay keeps one row per
       review request for seven days (`app-privacy.md`). The file counts it under Health; whether
       to tick Usage Data → Product Interaction as well is the owner's call.
@@ -159,8 +169,9 @@ guessed here, and no build with the review is submitted before all are answered.
    first if the owner prefers. **Owner** chooses. Pre-orders off.
 4. **App Privacy**: enter the answers in `app-privacy.md`, then the privacy policy URL. The
    "linked to the user" answer is the owner's call; the file recommends Yes. For a build with the
-   advisory review, the AI provider is a third party that receives health data: the two questions
-   about it are under "The advisory review" above. **Owner.**
+   advisory review, the AI provider is a third party that receives health data (from build 25, with
+   the user's OK, the readings and pump records themselves): the questions about it are under "The
+   advisory review" above. **Owner.**
 5. **The version (0.1.0)**, per localisation: promotional text, description, keywords, support URL,
    marketing URL (empty), screenshots from `screenshots.md`. What's New is not shown for a first
    version. Copyright: "2026" and the account holder's name. **Owner** for the name.

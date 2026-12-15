@@ -49,6 +49,8 @@ const schema = z.discriminatedUnion("kind", [
     kind: z.literal("review"),
     description: z.string().min(1),
     fortnight: z.enum(Object.keys(FORTNIGHTS) as [FortnightName, ...FortnightName[]]),
+    /** The model also gets the fortnight's records themselves, as from a phone whose user agreed. */
+    records: z.boolean().optional(),
     expect: z.strictObject({ less: reviewDirection, more: reviewDirection }),
   }),
   z.strictObject({
