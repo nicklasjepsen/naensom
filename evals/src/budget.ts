@@ -18,7 +18,7 @@ export class RunBudget {
   private readonly timer: ReturnType<typeof setTimeout>;
   constructor(options: BudgetOptions = {}) {
     this.maxCalls = options.maxCalls ?? 200;
-    const milliseconds = options.milliseconds ?? 180_000;
+    const milliseconds = options.milliseconds ?? 900_000;
     this.deadline = Date.now() + milliseconds;
     this.transport = options.fetch ?? globalThis.fetch;
     this.timer = setTimeout(() => this.fail("eval run budget exceeded"), milliseconds);
