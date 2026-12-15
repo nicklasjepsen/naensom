@@ -16,7 +16,7 @@ import { deadlines, notConfigured, parseText, unavailable } from "../azure-opena
 const models = {
   small: "claude-haiku-5-5",
   everyday: "claude-sonnet-5-5",
-  insight: "claude-fable-5-1",
+  insight: "claude-fable-5-2",
 };
 function outputFormat(schema: z.ZodType) {
   try {

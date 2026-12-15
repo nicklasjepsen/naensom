@@ -19,7 +19,7 @@ afterEach(() => {
 it.each([
   ["everyday", "claude-sonnet-5-5", 30_000],
   ["small", "claude-haiku-5-5", 20_000],
-  ["insight", "claude-fable-5-1", 120_000],
+  ["insight", "claude-fable-5-2", 120_000],
 ] as const)("uses the %s model, structured output and deadline", async (role, model, timeout) => {
   const t = transport(fixture("anthropic", "complete-json"));
   const client = new Anthropic({ apiKey: "fictional", fetch: t.fetch, maxRetries: 0 });
