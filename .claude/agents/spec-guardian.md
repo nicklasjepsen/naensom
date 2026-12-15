@@ -1,6 +1,6 @@
 ---
 name: spec-guardian
-description: Read-only gate that checks a diff, a PR or a set of files against Nænsom's hard rules only (the insulin rule and its one carve-out, unverified external data, glucose age, viewer never gets glucose, raw readings never to AI, emit() on every write, plugins behind interfaces, no secrets or PII, glucose sources read-only). Use before any PR is opened and on every PR review. Returns one verdict per rule with file and line.
+description: Read-only gate that checks a diff, a PR or a set of files against Nænsom's hard rules only (the insulin rule and its one carve-out, unverified external data, glucose age, viewer never gets glucose, raw readings never to AI outside the advisory review's agreed records, emit() on every write, plugins behind interfaces, no secrets or PII, glucose sources read-only). Use before any PR is opened and on every PR review. Returns one verdict per rule with file and line.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
@@ -20,7 +20,8 @@ a fail give the file, the line and one sentence on why.
    units, active insulin, insulin left, formatted by `formatUnits`); `bolusTs`, `pumpBolusId`,
    `PumpBolus.units` and `bolusUnits` as numbers the pump recorded; the field name `insulin`; and,
    in the advisory review only, pump settings and what the pump delivered as computed statistics in
-   the model's input, and proposals for a basal rate, a carb ratio or a correction factor that the
+   the model's input (and, for a request with `records: true`, the fourteen days' records
+   themselves in `ReviewInput.data`: rule 5), and proposals for a basal rate, a carb ratio or a correction factor that the
    code has checked. The review is exactly its schema module `shared/src/schemas/review.ts`, its
    service folder `shared/src/ai/review/` and its AI use `review`; `shared/src/dosing.test.ts`
    holds the carve-out to those three.
@@ -37,7 +38,8 @@ a fail give the file, the line and one sentence on why.
    most 10 % change; at most three proposals; at least 14 days with readings for 70 % of the time; a
    proposal for more insulin dropped where there are lows on two or more days around its time, and
    needing highs around its time; every figure in the text from the input); a raw reading or a
-   single bolus in its input; a review nobody asked for, or one answered for a Nightscout host
+   single bolus in its input for a request without `records: true`, or a name, an address, a token
+   or anything else of the site in it at any time (rule 5); a review nobody asked for, or one answered for a Nightscout host
    outside `LIVE_REVIEW_HOSTS` or with no `LIVE_REVIEW_PROVIDER` set; anything of a review kept on
    the server; text that reads as a dose to give now, or that presents a proposal as anything but a
    proposal to go through with the diabetes team.
@@ -55,10 +57,18 @@ a fail give the file, the line and one sentence on why.
    scopes, event filtering), not only in the UI. Check that `reading` events and `readings` queries
    are role-gated server-side.
 5. **AI boundaries.** Raw readings never go to an `AiProvider` call, only computed statistics.
+   The one exception is the advisory review in the iPhone app (owner, 2026-12-15): when the phone's
+   user has agreed to it in the app, the request carries `records: true` and the review's model is
+   also given the fourteen days' records themselves in `ReviewInput.data` (glucose readings,
+   boluses and delivered basal, each with its date and time of day), with no name and nothing of
+   the site. That passes. What fails: `data` built or sent for a request without `records: true`;
+   the app sending `records: true` before the user has agreed on its consent screen; a name, a site
+   address or a token in the input; any of the records stored or logged; a reading in any other AI
+   use's input.
    Photos and free text go to AI only from an explicit user action. A per-space daily cap exists on
    the AI call path (the advisory review's is per phone). AI output schemas have no dosing field;
    the review's is the only one that names pump settings (rule 1), and its input is computed
-   statistics like every other.
+   statistics like every other, with the records beside them only under the exception above.
 6. **Every write emits.** Every insert, update or delete on space data goes through
    `emit(spaceId, type, payload)` so it reaches the `events` table and Web PubSub. A direct Prisma
    write without an emit is a fail unless it is the `events` insert itself or a migration.

@@ -25,7 +25,7 @@ it("runs the entire recorded fake corpus, scores it and prints the missing-key a
     recipeAccuracy: 1,
     recipeCount: 5,
   });
-  expect(result.fake.completed).toBe(65);
+  expect(result.fake.completed).toBe(66);
   expect(result.fake.pendingRecipes).toBe(1);
 });
 it("runs a JSON-LD recipe case through no provider at all, and a text case through one counted call", async () => {

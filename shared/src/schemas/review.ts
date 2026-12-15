@@ -8,8 +8,9 @@ import { LiveLanguage, LiveSubscriptionId, LiveUnit } from "./live";
  * `shared/src/dosing.test.ts` holds the carve-out to exactly this module, the service folder
  * `shared/src/ai/review/` and the use `review`.
  *
- * Three shapes: what the model is given (`ReviewInput`, computed statistics and the settings
- * today, never a reading or a single bolus), what it may answer (`ReviewAnswer`), and what the
+ * Three shapes: what the model is given (`ReviewInput`: computed statistics for each set of
+ * settings the pump ran on, and, when the phone's user has agreed to it, the fourteen days'
+ * records themselves in `data`; hard rule "Raw readings", owner 2026-12-15), what it may answer (`ReviewAnswer`), and what the
  * phone gets after the code has checked every proposal (`LiveReview`).
  */
 
@@ -26,6 +27,10 @@ export const REVIEW_MAX_PROPOSALS = 3;
 export const REVIEW_LOW_DAYS = 2;
 /** A proposal for more insulin needs a block around it above the target for this share of the time. */
 export const REVIEW_HIGH_PCT = 30;
+/** Whole days the settings today must have been in force before a proposal can rest on them. */
+export const REVIEW_MIN_SETTINGS_DAYS = 7;
+/** Sets of settings the days are counted under: today's and the three with the most time. */
+export const REVIEW_MAX_PERIODS = 4;
 /** Reviews one phone may ask for in a day. */
 export const REVIEW_DAILY_CAP = 3;
 /** The target the shares are counted against, in mg/dL (3.9 to 10.0 mmol/L). */
@@ -47,7 +52,7 @@ export const ReviewSegment = z.strictObject({
 });
 export type ReviewSegment = z.infer<typeof ReviewSegment>;
 
-/** Glucose figures for one block of the day over all the days, in the phone's glucose unit. */
+/** Glucose figures for one block of the day over a period's days, in the phone's glucose unit. */
 export const ReviewBlock = z.strictObject({
   from: ReviewClock,
   to: ReviewClock,
@@ -71,20 +76,32 @@ export type ReviewBlock = z.infer<typeof ReviewBlock>;
 export const ReviewMealPeriod = z.enum(["morning", "midday", "evening", "night"]);
 export type ReviewMealPeriod = z.infer<typeof ReviewMealPeriod>;
 
-export const ReviewInput = z.strictObject({
-  locale: LiveLanguage,
-  glucoseUnit: LiveUnit,
-  days: z.literal(REVIEW_DAYS),
-  /** Days of the period with readings for at least half the day. */
-  daysWithData: count,
+const settings = z.strictObject({
+  basal: z.array(ReviewSegment).min(1).max(48),
+  carbRatio: z.array(ReviewSegment).min(1).max(48),
+  correctionFactor: z.array(ReviewSegment).min(1).max(48),
+});
+const overall = z.strictObject({
+  inTargetPct: pct,
+  belowPct: pct,
+  abovePct: pct,
+  average: z.number().nullable(),
+});
+
+/**
+ * The time the pump ran on one set of settings, and what the figures were then. The pump's profile
+ * can change inside the fourteen days (another profile picked, or a value edited), so every day is
+ * counted under the settings in force that day: a period is all the time under one set, which need
+ * not be one stretch.
+ */
+export const ReviewPeriod = z.strictObject({
+  /** The settings in force today. Exactly one period has it, the last. */
+  current: z.boolean(),
+  /** Whole days of the fourteen under these settings. */
+  days: count,
   coveragePct: pct,
-  target: z.strictObject({ low: z.number(), high: z.number() }),
-  overall: z.strictObject({
-    inTargetPct: pct,
-    belowPct: pct,
-    abovePct: pct,
-    average: z.number().nullable(),
-  }),
+  settings,
+  overall,
   blocks: z.array(ReviewBlock).length(24 / REVIEW_BLOCK_HOURS),
   /** Nights with no bolus by hand from 20:00 to 06:00: how far the glucose moved from 00:00 to 06:00. */
   nights: z
@@ -127,13 +144,74 @@ export const ReviewInput = z.strictObject({
       automaticPerDay: z.number(),
     })
     .nullable(),
-  settings: z.strictObject({
-    basal: z.array(ReviewSegment).min(1).max(48),
-    carbRatio: z.array(ReviewSegment).min(1).max(48),
-    correctionFactor: z.array(ReviewSegment).min(1).max(48),
-  }),
+});
+export type ReviewPeriod = z.infer<typeof ReviewPeriod>;
+
+const weekday = z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
+
+/**
+ * One day of the records a review is computed from, in the phone's time zone: what the sensor
+ * read, what the pump gave and which settings it ran on. No name and nothing of the site.
+ */
+export const ReviewDay = z.strictObject({
+  /** The local date. The first and the last day are part days: the fourteen days end now. */
+  date: z.iso.date(),
+  weekday,
+  /** One value for every five minutes from 00:00, in the phone's unit; null where there is none. */
+  glucose: z.array(z.number().nullable()).max(300),
+  boluses: z
+    .array(
+      z.strictObject({
+        at: ReviewClock,
+        units: z.number().positive(),
+        /** The carbs the pump's calculator was given, or null for a bolus without any. */
+        carbs: z.number().nullable(),
+        /** One the pump gave by itself. */
+        automatic: z.boolean(),
+      }),
+    )
+    .max(300),
+  /** The basal rate the pump delivered, an entry where it changes; null where its record says nothing. */
+  basal: z.array(z.strictObject({ at: ReviewClock, rate: z.number().nullable() })).max(300),
+  /** The period whose settings the pump ran on, an entry where it changes: 1 is the first of `periods`, 0 none of them. */
+  settings: z.array(z.strictObject({ at: ReviewClock, period: count })).max(300),
+});
+export type ReviewDay = z.infer<typeof ReviewDay>;
+
+export const ReviewInput = z.strictObject({
+  locale: LiveLanguage,
+  glucoseUnit: LiveUnit,
+  days: z.literal(REVIEW_DAYS),
+  /** Days of the fourteen with readings for at least half the day. */
+  daysWithData: count,
+  coveragePct: pct,
+  target: z.strictObject({ low: z.number(), high: z.number() }),
+  /** Over all fourteen days, whatever the settings were. */
+  overall,
+  /** The settings today: every proposal starts from these. The same as the current period's. */
+  settings,
+  /** Oldest first, the current one last. One period when the settings did not change. */
+  periods: z.array(ReviewPeriod).min(1).max(REVIEW_MAX_PERIODS),
+  /** Whole days counted under no period: settings that could not be read, or in force under a day. */
+  daysNotCounted: count,
+  /**
+   * The records themselves, a day at a time, oldest first. Only when the phone's user has agreed
+   * that they go to the AI service (`LiveReviewRequest.records`); otherwise the model gets the
+   * figures above and nothing else.
+   */
+  data: z
+    .array(ReviewDay)
+    .max(REVIEW_DAYS + 2)
+    .optional(),
 });
 export type ReviewInput = z.infer<typeof ReviewInput>;
+
+/** The period under the settings today: the one a proposal may rest on. */
+export function currentPeriod(input: ReviewInput): ReviewPeriod {
+  const period = input.periods[input.periods.length - 1];
+  if (period === undefined) throw new Error("a review input has at least one period");
+  return period;
+}
 
 const text = z.string().trim().min(1).max(600);
 
@@ -174,6 +252,12 @@ export const LiveReviewRequest = z.object({
   subscriptionId: LiveSubscriptionId,
   /** The phone's IANA time zone: the day's blocks are counted in it. */
   timezone: z.string().min(1).max(64),
+  /**
+   * The user of this phone has agreed that the fourteen days' readings, boluses and basal records
+   * themselves go to the AI service, not only figures computed from them. An app from before that
+   * choice leaves it out and gets a review from the figures alone.
+   */
+  records: z.boolean().optional(),
 });
 export type LiveReviewRequest = z.infer<typeof LiveReviewRequest>;
 

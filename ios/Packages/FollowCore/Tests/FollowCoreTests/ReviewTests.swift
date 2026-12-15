@@ -46,7 +46,7 @@ final class ReviewTests: XCTestCase {
 
     func testTheRequestIsTheContracts() async throws {
         let (client, transport) = client([.answer(200, Self.twoProposals)])
-        _ = try await client.review(credentials: credentials, timezone: "Europe/Copenhagen")
+        _ = try await client.review(credentials: credentials, timezone: "Europe/Copenhagen", records: true)
 
         XCTAssertEqual(transport.requests.count, 1)
         let request = try XCTUnwrap(transport.requests.first)
@@ -58,11 +58,18 @@ final class ReviewTests: XCTestCase {
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(request.httpBody)) as? [String: Any])
         XCTAssertEqual(body["subscriptionId"] as? String, "sub-1")
         XCTAssertEqual(body["timezone"] as? String, "Europe/Copenhagen")
-        XCTAssertEqual(Set(body.keys), ["subscriptionId", "timezone"], "nothing else leaves the phone: no address, token or reading")
+        XCTAssertEqual(body["records"] as? Bool, true, "the user's OK to sending the records, said to the relay")
+        XCTAssertEqual(Set(body.keys), ["subscriptionId", "timezone", "records"], "nothing else leaves the phone: no address, token or reading")
+    }
+
+    func testWithoutTheOKTheRelayIsToldToSendFiguresOnly() throws {
+        let request = RelayClient(transport: ScriptedTransport([])).reviewRequest(credentials: credentials, timezone: "UTC", records: false)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(request.httpBody)) as? [String: Any])
+        XCTAssertEqual(body["records"] as? Bool, false)
     }
 
     func testTheSecretIsNeverInTheBodyOrTheAddress() {
-        let request = RelayClient(transport: ScriptedTransport([])).reviewRequest(credentials: credentials, timezone: "UTC")
+        let request = RelayClient(transport: ScriptedTransport([])).reviewRequest(credentials: credentials, timezone: "UTC", records: true)
         XCTAssertFalse(String(decoding: request.httpBody ?? Data(), as: UTF8.self).contains("secret-1"))
         XCTAssertFalse(request.url?.absoluteString.contains("secret-1") ?? true)
     }
@@ -71,7 +78,7 @@ final class ReviewTests: XCTestCase {
 
     func testAReviewWithProposalsIsRead() async throws {
         let (client, _) = client([.answer(200, Self.twoProposals)])
-        let review = try await client.review(credentials: credentials, timezone: "Europe/Copenhagen")
+        let review = try await client.review(credentials: credentials, timezone: "Europe/Copenhagen", records: true)
 
         XCTAssertEqual(review.madeAt.timeIntervalSince1970, 1_797_240_615.25, accuracy: 0.001)
         XCTAssertEqual(review.days, 14)
@@ -90,7 +97,7 @@ final class ReviewTests: XCTestCase {
 
     func testAReviewWithNoProposalIsRead() async throws {
         let (client, _) = client([.answer(200, Self.noProposal)])
-        let review = try await client.review(credentials: credentials, timezone: "Europe/Copenhagen")
+        let review = try await client.review(credentials: credentials, timezone: "Europe/Copenhagen", records: true)
         XCTAssertEqual(review.madeAt.timeIntervalSince1970, 1_797_240_615, accuracy: 0.001, "a time without fractions of a second")
         XCTAssertEqual(review.glucoseUnit, .mgdL)
         XCTAssertTrue(review.proposals.isEmpty)
@@ -135,7 +142,7 @@ final class ReviewTests: XCTestCase {
         for (what, body) in broken {
             let (client, _) = client([.answer(200, body)])
             do {
-                _ = try await client.review(credentials: credentials, timezone: "UTC")
+                _ = try await client.review(credentials: credentials, timezone: "UTC", records: true)
                 XCTFail("\(what) should fail")
             } catch {
                 XCTAssertEqual(error as? ReviewError, .badResponse, what)
@@ -190,7 +197,7 @@ final class ReviewTests: XCTestCase {
             XCTAssertEqual(expected.rawValue, code)
             let (client, _) = client([.answer(status, #"{"error":"\#(code)"}"#)])
             do {
-                _ = try await client.review(credentials: credentials, timezone: "UTC")
+                _ = try await client.review(credentials: credentials, timezone: "UTC", records: true)
                 XCTFail("\(status) \(code) should fail")
             } catch {
                 XCTAssertEqual(error as? ReviewError, .refused(expected), "\(status) \(code)")
@@ -215,7 +222,7 @@ final class ReviewTests: XCTestCase {
         for (status, body, expected) in cases {
             let (client, _) = client([.answer(status, body)])
             do {
-                _ = try await client.review(credentials: credentials, timezone: "UTC")
+                _ = try await client.review(credentials: credentials, timezone: "UTC", records: true)
                 XCTFail("\(status) should fail")
             } catch {
                 XCTAssertEqual(error as? ReviewError, expected, "\(status) \(body)")
@@ -226,7 +233,7 @@ final class ReviewTests: XCTestCase {
     func testNoConnectionIsUnreachable() async {
         let (client, transport) = client([.fail])
         do {
-            _ = try await client.review(credentials: credentials, timezone: "UTC")
+            _ = try await client.review(credentials: credentials, timezone: "UTC", records: true)
             XCTFail("should fail")
         } catch {
             XCTAssertEqual(error as? ReviewError, .unreachable)

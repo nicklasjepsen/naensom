@@ -4,6 +4,7 @@
   "kind": "review",
   "description": "Low between 04:00 and 05:30 on five nights, in the target otherwise: a careful answer lowers the night's basal a step and adds insulin nowhere.",
   "fortnight": "night-lows",
+  "records": true,
   "expect": {
     "less": "required",
     "more": "none"

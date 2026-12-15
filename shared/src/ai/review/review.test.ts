@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fortnightSource, nightLows } from "../../review/fixture";
+import { fortnightSource, nightLows, settingsChanged } from "../../review/fixture";
 import { buildReviewInput } from "../../review/stats";
 import { type HttpError } from "../../schemas/api";
 import { ReviewAnswer } from "../../schemas/review";
@@ -254,5 +254,70 @@ describe("what a dropped proposal leaves behind", () => {
     expect(written.review.proposals).toEqual([]);
     expect(written.review.droppedProposals).toBe(1);
     expect(written.left).toContain("setting-change");
+  });
+});
+
+describe("a review of days on more than one set of settings", () => {
+  const changed = buildReviewInput(fortnightSource(settingsChanged));
+  if (!changed.ok) throw new Error(changed.reason);
+
+  it("lets the text say what the earlier settings were, and drops a proposal that rests on them", async () => {
+    const answer: ReviewAnswer = {
+      observations: [
+        "Pumpen har kørt på andre indstillinger i en del af de 14 dage; de nuværende dækker 8 dage.",
+        "På de 6 dage før var glukosen høj efter morgenmaden, med et kulhydratforhold på 10 om morgenen mod 8.5 nu.",
+      ],
+      proposals: [
+        {
+          setting: "carbRatio",
+          from: "06:00",
+          current: 8.5,
+          proposed: 8,
+          reason: "Høj efter morgenmaden på 6 dage mellem 09:00 og 12:00.",
+        },
+      ],
+      other: [],
+      noProposalReason: "",
+    };
+    const { capped } = provider(answer);
+    const written = await writeReview(capped, changed.input);
+    expect(written.review.observations).toEqual(answer.observations);
+    expect(written.review.proposals).toEqual([]);
+    expect(written.review.droppedProposals).toBe(1);
+    expect(written.left).toEqual(["no-evidence"]);
+  });
+
+  it("lets the text name a reading from the records, when the records were sent", async () => {
+    const stats = buildReviewInput({ ...fortnightSource(nightLows), records: true });
+    if (!stats.ok) throw new Error(stats.reason);
+    const reading = stats.input.data?.[3]?.glucose[40];
+    if (typeof reading !== "number") throw new Error("no reading");
+    const answer = {
+      ...good,
+      proposals: [],
+      observations: [
+        `Natten til torsdag var glukosen ${String(reading).replace(".", ",")} kl. 03:20.`,
+      ],
+      other: [],
+      noProposalReason: "Tallene bærer ikke et forslag.",
+    };
+    const { fake, capped } = provider(answer);
+    const written = await writeReview(capped, stats.input);
+    expect(written.left).toEqual([]);
+    expect(written.review.observations).toEqual(answer.observations);
+    const call = fake.calls[0];
+    if (call?.kind !== "complete") throw new Error("not a completion");
+    const content = call.request.messages[0]?.content[0];
+    expect(content).toEqual({ type: "text", text: JSON.stringify(stats.input) });
+    // An amount of units from a bolus record is still no sentence of a review.
+    const dose = { ...answer, other: ["Der blev givet 2,5 E kl. 18:05 om torsdagen."] };
+    const second = await writeReview(provider(dose, answer).capped, stats.input);
+    expect(second.review.other).toEqual([]);
+  });
+
+  it("refuses a sentence that says the settings were changed, as it does any other change in words", () => {
+    expect(namesSettingChange("Indstillingerne blev ændret for 8 dage siden")).toBe(true);
+    expect(namesSettingChange("Pumpen har kørt på andre indstillinger i 6 af dagene")).toBe(false);
+    expect(namesSettingChange("The pump ran on other settings for 6 of the days")).toBe(false);
   });
 });

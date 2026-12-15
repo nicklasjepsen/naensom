@@ -101,6 +101,7 @@ function dataOf(source: ReturnType<typeof fortnightSource>): ReviewData {
     boluses: source.boluses,
     basal: source.basal,
     profile: source.profile,
+    history: source.history ?? [],
   };
 }
 
@@ -174,6 +175,27 @@ describe("POST /api/live/review", () => {
     expect(calls.rows).toMatchObject([
       { subscriptionId: ID, nightscoutHost: HOST, ok: true, model: "fixture" },
     ]);
+  });
+
+  it("sends the model figures only, and the records only when the phone says its user agreed", async () => {
+    const sent = async (body: unknown) => {
+      const { handler, fake } = await setup();
+      expect((await handler(request(body))).status).toBe(200);
+      const call = fake.calls[0];
+      if (call?.kind !== "complete") throw new Error("not a completion");
+      const content = call.request.messages[0]?.content[0];
+      if (content?.type !== "text") throw new Error("not text");
+      return JSON.parse(content.text) as { data?: { glucose: unknown[] }[] };
+    };
+    expect((await sent(ask)).data).toBeUndefined();
+    expect((await sent({ ...ask, records: false })).data).toBeUndefined();
+    const agreed = await sent({ ...ask, records: true });
+    expect(agreed.data?.[1]?.glucose).toHaveLength(288);
+    // The log says which of the two it was, and nothing of what was sent.
+    const { handler, lines } = await setup();
+    await handler(request({ ...ask, records: true }));
+    expect(lines.at(-1)).toMatchObject({ msg: "live.review", code: "ok-records", count: 1 });
+    expect(JSON.stringify(lines)).not.toContain("glucose");
   });
 
   it("needs the device secret, and answers a missing phone the same", async () => {
@@ -407,7 +429,7 @@ describe("the review reader", () => {
     });
     const stored = row({ tokenSecretRef: (await secrets.list("live-"))[0]?.name ?? null });
     const data = await read(stored, new Date(FIXTURE_NOW - 2 * 86_400_000), new Date(FIXTURE_NOW));
-    expect(data).toEqual({ readings: [], boluses: [], basal: [], profile: null });
+    expect(data).toEqual({ readings: [], boluses: [], basal: [], profile: null, history: [] });
     expect(seen.length).toBeGreaterThan(3);
     expect(new Set(seen)).toEqual(new Set([`GET ${HOST} fixture-token`]));
     await expect(

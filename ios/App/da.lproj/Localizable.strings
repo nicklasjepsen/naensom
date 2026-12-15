@@ -227,7 +227,7 @@
 "review.demo" = "Det her er demoen. Gennemgangen er opdigtet.";
 "review.consent.title" = "Før den første gennemgang";
 "review.consent.what" = "En gennemgang ser på de seneste 14 dage. Den fortæller, hvad tallene viser, og kan komme med forslag til ændringer i pumpens indstillinger, som I kan gå igennem med jeres diabetesteam. Den er lavet af en AI-model, og nænsom ændrer ikke noget på pumpen.";
-"review.consent.sent" = "Når du beder om en gennemgang, læser nænsoms server de seneste 14 dage fra jeres Nightscout, regner tal ud af dem og sender tallene og pumpens indstillinger til en AI-tjeneste. Hverken målinger eller gennemgangen bliver gemt på serveren. Gennemgangen ligger kun på denne telefon.";
+"review.consent.sent" = "Når du beder om en gennemgang, læser nænsoms server de seneste 14 dage fra jeres Nightscout og sender dem til en AI-tjeneste: glukosemålingerne, pumpens bolusser og basal, pumpens indstillinger og de tal, serveren regner ud af dem. Der bliver ikke sendt navn, adresse eller token. Hverken målinger eller gennemgangen bliver gemt på serveren. Gennemgangen ligger kun på denne telefon.";
 "review.consent.ok" = "Det er i orden";
 "review.error.tooLittleData" = "Der er endnu ikke 14 dage med nok målinger.";
 "review.error.capReached" = "Der er ikke flere gennemgange i dag. Prøv igen i morgen.";

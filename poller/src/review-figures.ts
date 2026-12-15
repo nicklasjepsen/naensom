@@ -22,6 +22,8 @@ the phone would get it, and how many sentences or proposals the checks left out.
   --timezone <IANA zone>   the day's blocks are counted in it (default: this machine's)
   --unit mmolL|mgdL        default mmolL
   --lang da|en             default en
+  --records                also the records themselves, a day at a time, as a phone whose user
+                           has agreed to that gets them sent to the model
   --ask                    also ask the provider LIVE_REVIEW_PROVIDER names (its key in the environment)
 
 Environment: NS_URL and NS_TOKEN (the Nightscout site and a read-only token), or
@@ -77,6 +79,8 @@ async function main(): Promise<void> {
   const stats = buildReviewInput({
     ...data,
     profile: data.profile,
+    history: data.history,
+    records: process.argv.includes("--records"),
     timezone: option("--timezone", Intl.DateTimeFormat().resolvedOptions().timeZone),
     now,
     unit: option("--unit", "mmolL") === "mgdL" ? "mgdL" : "mmolL",

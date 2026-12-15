@@ -85,9 +85,13 @@ describe("the iPhone app's pages: copy", () => {
       "not approved as a medical device",
       // The advisory review: what is read, what the AI service gets, what is kept.
       "AI service",
-      "no single readings",
-      "It may be outside the EU",
-      "neither the figures nor the review",
+      // The records themselves go only on the user's word in the app (hard rule "Raw readings").
+      "When you have agreed in the app",
+      "the glucose readings, the pump's boluses and basal",
+      "no name, no address and no token",
+      "only the computed figures and the pump's settings",
+      "may be outside the EU",
+      "neither the readings, the figures nor the review",
       "one line per review for 7 days",
       "Keep the CGM app and its alarms",
       "{email}",

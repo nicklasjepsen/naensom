@@ -293,13 +293,15 @@ extension RelayClient {
     public static let reviewTimeout: TimeInterval = 180
 
     /// Asks for a review of the site this phone is registered for. `timezone` is the phone's IANA
-    /// zone (`TimeZone.current.identifier`): the day's blocks are counted in it. Nothing is sent
-    /// but the subscription id and the zone; the relay reads the site with the credential it holds.
-    public func review(credentials: RelayCredentials, timezone: String) async throws -> LiveReview {
+    /// zone (`TimeZone.current.identifier`): the day's blocks are counted in it. `records` says the
+    /// user of this phone has agreed that the 14 days' readings and pump records themselves go to
+    /// the AI service; without it the relay sends the model computed figures only. Nothing else is
+    /// sent but the subscription id; the relay reads the site with the credential it holds.
+    public func review(credentials: RelayCredentials, timezone: String, records: Bool) async throws -> LiveReview {
         let body: Data
         let status: Int
         do {
-            (body, status) = try await transport.send(reviewRequest(credentials: credentials, timezone: timezone))
+            (body, status) = try await transport.send(reviewRequest(credentials: credentials, timezone: timezone, records: records))
         } catch {
             throw ReviewError.unreachable
         }
@@ -313,7 +315,7 @@ extension RelayClient {
     }
 
     // Internal so tests can check exactly what is sent.
-    func reviewRequest(credentials: RelayCredentials, timezone: String) -> URLRequest {
+    func reviewRequest(credentials: RelayCredentials, timezone: String, records: Bool) -> URLRequest {
         var request = URLRequest(url: baseURL.appendingPathComponent("live/review"))
         request.httpMethod = "POST"
         request.timeoutInterval = Self.reviewTimeout
@@ -322,13 +324,14 @@ extension RelayClient {
         request.setValue(credentials.deviceSecret, forHTTPHeaderField: "x-device-secret")
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        request.httpBody = try? encoder.encode(ReviewBody(subscriptionId: credentials.subscriptionId, timezone: timezone))
+        request.httpBody = try? encoder.encode(ReviewBody(subscriptionId: credentials.subscriptionId, timezone: timezone, records: records))
         return request
     }
 
     private struct ReviewBody: Encodable {
         let subscriptionId: String
         let timezone: String
+        let records: Bool
     }
 
     private struct ReviewErrorAnswer: Decodable {

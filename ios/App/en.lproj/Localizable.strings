@@ -227,7 +227,7 @@
 "review.demo" = "This is the demo. The review is made up.";
 "review.consent.title" = "Before the first review";
 "review.consent.what" = "A review looks at the last 14 days. It says what the numbers show, and may propose changes to the pump's settings for you to go through with your diabetes team. It is made by an AI model, and nænsom changes nothing on the pump.";
-"review.consent.sent" = "When you ask for a review, nænsom's server reads the last 14 days from your Nightscout site, works out figures from them and sends the figures and the pump's settings to an AI service. Neither the readings nor the review are kept on the server. The review is only on this phone.";
+"review.consent.sent" = "When you ask for a review, nænsom's server reads the last 14 days from your Nightscout site and sends them to an AI service: the glucose readings, the pump's boluses and basal, the pump's settings and the figures the server works out from them. No name, no address and no token is sent. Neither the readings nor the review are kept on the server. The review is only on this phone.";
 "review.consent.ok" = "That's fine";
 "review.error.tooLittleData" = "There are not yet 14 days with enough readings.";
 "review.error.capReached" = "No more reviews today. Try again tomorrow.";

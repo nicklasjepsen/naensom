@@ -15,7 +15,9 @@ the design spec is in `docs/superpowers/specs/2026-10-14-naensom-design.md`.
    pump reports is allowed and is not a violation; `CLAUDE.md`, hard rules); data from an external
    source or AI created without `verified: false`; a glucose value without its timestamp or rendered without
    its age; the `viewer` role receiving glucose, or any role check done only in the UI; raw readings
-   sent to an AI provider; a write to space data that does not go through `emit()`; a vendor API
+   sent to an AI provider (except the advisory review's records, on the user's agreement in the
+   iPhone app: `ReviewInput.data`, only for a request with `records: true`, with no name and
+   nothing else of the site); a write to space data that does not go through `emit()`; a vendor API
    called outside its adapter; a glucose source that sends anything to its provider (an upload, a
    follower or alert change, any Dexcom endpoint outside the adapter's allow-list); a secret, a real
    person or PII anywhere.

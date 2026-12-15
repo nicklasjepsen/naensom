@@ -8,7 +8,7 @@
 - [ ] Anything from OFF, Frida, AI or free text is created `verified: false`
 - [ ] Every glucose value travels with its timestamp and renders with its age
 - [ ] `viewer` never receives glucose, enforced in the API layer
-- [ ] Raw readings never go to an AI call; photos and text only on an explicit user action; daily cap in place
+- [ ] Raw readings never go to an AI call (except the advisory review's records, on the user's agreement in the iPhone app); photos and text only on an explicit user action; daily cap in place
 - [ ] Every write to space data goes through `emit(spaceId, type, payload)`
 - [ ] External sources stay behind `GlucoseSource` / `FoodSource` / `AiProvider`; nothing Danish hard-coded
 - [ ] Glucose sources are read-only: nothing is sent to a CGM or glucose service (no uploads, no follower or alert changes); the Dexcom adapter calls only its allow-listed endpoints

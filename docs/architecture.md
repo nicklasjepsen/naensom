@@ -224,9 +224,15 @@ These are checked in review and by tests; see [CLAUDE.md](../CLAUDE.md).
   (`shared/src/schemas/review.ts`), one service folder (`shared/src/ai/review/`) and one AI use,
   `review`; `shared/src/dosing.test.ts` holds the carve-out to exactly those. Its bounds are in code: a
   proposal's value today must be the profile's own; at most 10 % change; at most three proposals; at
-  least 14 days with readings for 70 % of the time; a proposal for more insulin is dropped where
+  least 14 days with readings for 70 % of the time; every day counted under the settings the pump
+  ran on that day, and a proposal held to the days under the settings today, at least seven of
+  them; a proposal for more insulin is dropped where
   there are lows on two or more days around its time, and needs highs around its time; every figure
-  in the text must come from the input; nothing may read as a dose to give now. The review is on
+  in the text must come from the input; nothing may read as a dose to give now. When the phone's
+  user has agreed to it, the model is also given the fourteen days' records themselves (the
+  raw-readings rule below); the bounds still rest on the computed figures, and the check that every
+  figure comes from the input then catches much less, because almost any plausible glucose value is
+  in the input. The review is on
   only for the Nightscout hosts the server operator lists (`LIVE_REVIEW_HOSTS`) and only when a
   provider is set (`LIVE_REVIEW_PROVIDER`). Nothing of a review is kept on the server: only one row per review, for the daily cap, with no figure and no text in it.
 - **Unverified until a human ticks it.** Anything a food source returns reaches the library with
@@ -235,7 +241,12 @@ These are checked in review and by tests; see [CLAUDE.md](../CLAUDE.md).
   value without `ts`.
 - **A viewer never receives glucose**, enforced in the API.
 - **No raw readings to an AI model**, only computed statistics; photos and text only on an explicit
-  user action; a per-space daily cap on AI calls.
+  user action; a per-space daily cap on AI calls. The one exception is the advisory review in the
+  iPhone app (owner, 2026-12-15): when the phone's user has agreed to it in the app (the request
+  then carries `records: true`), the review's model is also given the fourteen days' records
+  themselves in `ReviewInput.data` (glucose readings, boluses and delivered basal, each with its
+  date and time of day), with no name and nothing of the site. No other AI use gets a reading, and
+  a phone that has not said its user agreed gets a review from the statistics alone.
 - **No secret outside its adapter and the `Secrets` interface.** Credentials never enter the
   database, a log line or an error message. No personal data in logs: the logger takes an allow-list
   of keys. A failed AI request logs the vendor's own error message with quoted text removed, its

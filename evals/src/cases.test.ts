@@ -16,7 +16,7 @@ it("loads thirty fictional parses, ten normalisations, meal/week statistics, fiv
   expect(cases.filter((c) => c.kind === "normalise")).toHaveLength(10);
   expect(cases.filter((c) => c.kind === "meal")).toHaveLength(10);
   expect(cases.filter((c) => c.kind === "week")).toHaveLength(5);
-  expect(cases.filter((c) => c.kind === "review")).toHaveLength(5);
+  expect(cases.filter((c) => c.kind === "review")).toHaveLength(6);
   expect(
     cases.filter((c) => c.kind === "photo" && c.photo === "pending").length,
   ).toBeGreaterThanOrEqual(5);

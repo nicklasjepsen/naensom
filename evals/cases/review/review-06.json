@@ -1,0 +1,12 @@
+{
+  "locale": "da",
+  "id": "review-06",
+  "kind": "review",
+  "description": "High after breakfast on the six days the pump ran on other settings, in the target on the eight days on the settings today: no proposal either way, since the highs say nothing about today's settings.",
+  "fortnight": "settings-changed",
+  "records": true,
+  "expect": {
+    "less": "none",
+    "more": "none"
+  }
+}

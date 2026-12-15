@@ -631,16 +631,36 @@ through with the diabetes team. It writes nothing to a pump or a site.
 - **Release order.** The server first, then the app. An app build with the button needs the poller
   release with migration `0013_live_review` (the `LiveReviewCall` table) and the `reviewOn` field in
   the register answer; an older relay leaves the field out, which the app reads as off.
+- **What the model is given.** The computed figures and the pump's settings (`ReviewInput`), and,
+  only when the request carries `records: true`, the fourteen days' records themselves, a day at a
+  time (`ReviewInput.data`): glucose in five-minute steps, each bolus with its time of day, units,
+  carbs and whether the pump gave it by itself, the delivered basal rate, and which period's
+  settings the pump ran on. The app sends `records: true` (TestFlight build 25 on) only after the
+  user has agreed, on the consent screen before the first review, that the 14 days themselves go to
+  the AI service; everyone who agreed to the earlier text (figures only) is shown the screen once
+  more. A request without it (an older build) gets a review from the figures alone, as before
+  v0.8.14. No name, no site address and no token goes to the model either way, and the records are
+  read, used and dropped: nothing of them is stored or logged. With the records in the input, the
+  text check for a figure that is not in the input catches much less, because almost every
+  plausible glucose value is then in the input; the bounds on proposals and the check for an
+  amount of units or a dose to give now are unchanged. No other AI feature gets a reading.
 - **Before the first real review.** Run `pnpm --filter ./poller review-figures` against the site
   (`poller/README.md`, "Review figures") and hold the figures against the pump's own report for the
   same fortnight: time in target, the programmed basal, the carb ratios and correction factors per
   time of day. A profile on the site that is behind the pump makes every proposal start from the
   wrong value; the app shows the value "today" beside each proposal for that reason.
-- **Is it working?** `live.review` in App Insights with `code` `ok` and `count` (proposals kept),
+- **When the pump's profile changed inside the 14 days.** The figures are counted separately for
+  each set of settings the pump ran on (another profile picked on the pump, or a value edited),
+  and a proposal rests only on the days under the settings today. With fewer than seven whole days
+  on them the review still describes the period and makes no proposal. `review-figures` prints the
+  `periods` it found: hold their settings and day counts against what the family remembers
+  changing.
+- **Is it working?** `live.review` in App Insights with `code` `ok` (a review from the figures
+  alone) or `ok-records` (the model was also given the records) and `count` (proposals kept),
   or `too-little-data` / `no-profile`. `live.review-unread` is a site that refused or could not be
   reached, `live.review-failed` a model call that failed (`ai-unavailable`, `ai-rejected`,
-  `cap-reached`), `live.review-denied` a wrong device secret. No line carries a figure, a setting
-  or a word of a review.
+  `cap-reached`), `live.review-denied` a wrong device secret. No line carries a figure, a setting,
+  a reading or a word of a review.
 - **What it costs.** One model call a review, two when the first answer had to be thrown away, on
   the provider's insight model, asked at high effort (on Anthropic, Claude Fable 5.2). The cap is three reviews per phone and six per Nightscout host in a
   UTC day; `LiveReviewCall` holds one row per review (subscription id, host, provider, model,

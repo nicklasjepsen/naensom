@@ -4,7 +4,7 @@
     "privacyLink": "Privatliv",
     "supportLink": "Hjælp",
     "sourceLink": "Kildekoden",
-    "updated": "Senest opdateret 14. december 2026.",
+    "updated": "Senest opdateret 15. december 2026.",
     "controllerFallback": "den, der driver serveren (skriv til adressen herunder)"
   },
   "follow": {
@@ -36,7 +36,7 @@
           "Appen henter målingerne direkte fra din Nightscout-side.",
           "For at Live Activity og påmindelser kan holdes opdateret, mens appen er lukket, læser Nænsoms server den nyeste måling og sender den til din telefon gennem Apple.",
           "Serveren gemmer ingen målinger. Den husker kun, hvornår den nyeste måling blev taget.",
-          "Beder du selv om en gennemgang i appen, regner serveren tal ud af de seneste 14 dage og sender tallene til en AI-tjeneste. Ellers sker det ikke.",
+          "Beder du selv om en gennemgang i appen, læser serveren de seneste 14 dage fra jeres Nightscout og sender dem til en AI-tjeneste, når du har sagt ja til det i appen. Ellers sker det ikke.",
           "Ingen sporing, ingen analyseværktøjer, ingen reklamer, og vi sælger ingen data.",
           "»Fjern denne telefon« i appens indstillinger sletter serverens kopi med det samme."
         ]
@@ -70,8 +70,8 @@
         "body": [
           "Følger du en side, hvor det er slået til, har appen en knap, der hedder Gennemgang. Den gør kun noget, når du selv beder om en gennemgang, og første gang spørger appen, om det er i orden.",
           "Så læser Nænsoms server de seneste 14 dage fra jeres Nightscout-side: målingerne, det, pumpen har registreret, og pumpens indstillinger. Serveren regner tal ud af dem, fx hvor stor en del af tiden der er i målet på forskellige tider af døgnet.",
-          "De udregnede tal og pumpens indstillinger bliver sendt til den AI-tjeneste, serveren er sat op med, og den skriver gennemgangen. Tjenesten får ingen enkelte målinger, intet navn, ingen adresse og intet token. Den kan ligge uden for EU. Skriv til adressen herunder, hvis du vil vide, hvilken tjeneste det er.",
-          "Serveren gemmer hverken tallene eller gennemgangen. For at holde loftet på tre gennemgange om dagen gemmer den én linje pr. gennemgang i 7 dage: postens tilfældige id, sidens værtsnavn, tidspunktet, og om det lykkedes. Gennemgangen ligger kun på din telefon, og »Fjern denne telefon« sletter den."
+          "Når du har sagt ja i appen, bliver de 14 dage selv sendt til den AI-tjeneste, serveren er sat op med, og den skriver gennemgangen: glukosemålingerne, pumpens bolusser og basal med dato og klokkeslæt, pumpens indstillinger og de tal, serveren regner ud af dem. Tjenesten får intet navn, ingen adresse og intet token. En version af appen fra før december 2026 beder om en gennemgang uden målingerne: så bliver kun de udregnede tal og pumpens indstillinger sendt. Tjenesten kan ligge uden for EU. Skriv til adressen herunder, hvis du vil vide, hvilken tjeneste det er.",
+          "Serveren gemmer hverken målingerne, tallene eller gennemgangen. For at holde loftet på tre gennemgange om dagen gemmer den én linje pr. gennemgang i 7 dage: postens tilfældige id, sidens værtsnavn, tidspunktet, og om det lykkedes. Gennemgangen ligger kun på din telefon, og »Fjern denne telefon« sletter den."
         ],
         "list": []
       },
@@ -93,7 +93,7 @@
       {
         "heading": "Hvor det kører",
         "body": [
-          "Serveren kører i Microsoft Azure i EU: i regionen West Europe (Nederlandene), og databasen ligger i regionen Sweden Central (Sverige). Bortset fra det, Apple får som beskrevet ovenfor, og de udregnede tal, AI-tjenesten får, når du beder om en gennemgang, forlader oplysningerne ikke EU."
+          "Serveren kører i Microsoft Azure i EU: i regionen West Europe (Nederlandene), og databasen ligger i regionen Sweden Central (Sverige). Bortset fra det, Apple får som beskrevet ovenfor, og det, AI-tjenesten får, når du beder om en gennemgang (se »Gennemgangen«), forlader oplysningerne ikke EU."
         ],
         "list": []
       },

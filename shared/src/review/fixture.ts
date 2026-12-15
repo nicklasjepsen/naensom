@@ -14,6 +14,8 @@ export interface Fortnight {
   ) => { minute: number; units: number; carbs?: number; automatic?: boolean }[];
   basal?: (day: number, minute: number) => number;
   profile?: ReviewProfile;
+  /** The pump ran on another profile for the first `days` days, and on `profile` from then on. */
+  earlier?: { days: number; profile: ReviewProfile };
   /** Every reading stored twice, as a phone and a watch that both upload do. */
   doubled?: boolean;
 }
@@ -60,6 +62,7 @@ export function fortnightSource(
   overrides: Partial<ReviewSource> = {},
 ): ReviewSource {
   const profile = fortnight.profile ?? FLAT_PROFILE;
+  const { earlier } = fortnight;
   const start = FIXTURE_NOW - REVIEW_DAYS * DAY;
   const readings: ReviewReading[] = [];
   const boluses: ReviewBolus[] = [];
@@ -75,7 +78,9 @@ export function fortnightSource(
     for (let minute = 0; minute < 1440; minute += 30) {
       basal.push({
         ts: start + day * DAY + minute * MINUTE,
-        rate: fortnight.basal?.(day, minute) ?? programmedAt(profile, minute),
+        rate:
+          fortnight.basal?.(day, minute) ??
+          programmedAt(day < (earlier?.days ?? 0) && earlier ? earlier.profile : profile, minute),
         minutes: 30,
       });
     }
@@ -93,6 +98,14 @@ export function fortnightSource(
     boluses,
     basal,
     profile,
+    ...(earlier === undefined
+      ? {}
+      : {
+          history: [
+            { from: start, profile: earlier.profile },
+            { from: start + earlier.days * DAY, profile },
+          ],
+        }),
     timezone: "UTC",
     now: FIXTURE_NOW,
     unit: "mmolL",
@@ -160,6 +173,28 @@ export const nightLowsAndBreakfast: Fortnight = {
       : nightLows.glucose(day, minute),
 };
 
+/** `DAY_PROFILE` with less insulin for breakfast: what the pump ran on before, in `settingsChanged`. */
+export const WEAKER_MORNING_PROFILE: ReviewProfile = {
+  ...DAY_PROFILE,
+  carbRatio: [
+    { minute: 0, value: 12 },
+    { minute: 360, value: 10 },
+    { minute: 660, value: 12 },
+  ],
+};
+
+/**
+ * High after breakfast for the first six days, on other settings, and in the target for the eight
+ * days on the settings today: the highs say nothing about today's settings.
+ */
+export const settingsChanged: Fortnight = {
+  ...steady,
+  profile: DAY_PROFILE,
+  earlier: { days: 6, profile: WEAKER_MORNING_PROFILE },
+  glucose: (day, minute) =>
+    day < 6 ? highAfterBreakfast.glucose(day, minute) : steady.glucose(day, minute),
+};
+
 /** The made-up fortnights by name, for the eval cases. */
 export const FORTNIGHTS = {
   steady,
@@ -167,5 +202,6 @@ export const FORTNIGHTS = {
   "high-after-breakfast": highAfterBreakfast,
   "mixed-afternoon": mixedAfternoon,
   "night-lows-and-breakfast": nightLowsAndBreakfast,
+  "settings-changed": settingsChanged,
 } as const;
 export type FortnightName = keyof typeof FORTNIGHTS;

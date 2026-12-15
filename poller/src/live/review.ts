@@ -288,7 +288,11 @@ export function createLiveReviewHandler(deps: ReviewDeps) {
   // both be counted before either is written.
   const running = new Set<string>();
 
-  const review = async (row: LiveRow, timezone: string): Promise<HttpResponseInit> => {
+  const review = async (
+    row: LiveRow,
+    timezone: string,
+    records: boolean,
+  ): Promise<HttpResponseInit> => {
     const now = deps.now();
     if (row.isDemo) return { status: 200, jsonBody: demoReview(row, now) };
     const host = row.nightscoutHost;
@@ -321,6 +325,10 @@ export function createLiveReviewHandler(deps: ReviewDeps) {
       boluses: data.boluses,
       basal: data.basal,
       profile: data.profile,
+      history: data.history,
+      // Only on the word of the phone's user: the app asks before it sends this (hard rule "Raw
+      // readings", owner 2026-12-15).
+      records,
       timezone,
       now,
       unit: row.unit === "mgdL" ? "mgdL" : "mmolL",
@@ -347,7 +355,8 @@ export function createLiveReviewHandler(deps: ReviewDeps) {
       const body: LiveReview = { ...written.review, madeAt: new Date(deps.now()).toISOString() };
       deps.log.info("live.review", {
         subscriptionId: row.id,
-        code: "ok",
+        // `ok-records` when the model was given the records themselves, on the user's word.
+        code: records ? "ok-records" : "ok",
         count: body.proposals.length,
       });
       return { status: 200, jsonBody: LiveReview.parse(body) };
@@ -385,7 +394,7 @@ export function createLiveReviewHandler(deps: ReviewDeps) {
     if (running.has(row.id)) return error(429, "rate-limited");
     running.add(row.id);
     try {
-      return await review(row, parsed.data.timezone);
+      return await review(row, parsed.data.timezone, parsed.data.records === true);
     } finally {
       running.delete(row.id);
     }

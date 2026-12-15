@@ -8,7 +8,10 @@ import UIKit
 /// The relay keeps no review, so the copy here is the only one.
 enum ReviewStore {
     private static let onKey = "review.on"
-    private static let consentKey = "review.consented"
+    /// A new key since the OK also covers the records themselves (2026-12-15): an OK given to the
+    /// earlier text, figures only, does not count, so the screen is shown once more.
+    private static let consentKey = "review.consented.records"
+    private static let earlierConsentKey = "review.consented"
     private static let lastKey = "review.last"
 
     /// The app's own defaults: the widget extension has no use for these two.
@@ -20,7 +23,8 @@ enum ReviewStore {
         set { own.set(newValue, forKey: onKey) }
     }
 
-    /// The user's OK to what a request sends where, given once before the first request.
+    /// The user's OK to what a request sends where, given once before the first request: the 14
+    /// days' readings and pump records go to the AI service.
     static var consented: Bool {
         get { own.bool(forKey: consentKey) }
         set { own.set(newValue, forKey: consentKey) }
@@ -41,6 +45,7 @@ enum ReviewStore {
     static func clear() {
         own.removeObject(forKey: onKey)
         own.removeObject(forKey: consentKey)
+        own.removeObject(forKey: earlierConsentKey)
         ThresholdStore.defaults.removeObject(forKey: lastKey)
     }
 }
@@ -86,7 +91,8 @@ final class ReviewController: ObservableObject {
 
         let failure: ReviewError?
         do {
-            let review = try await client.review(credentials: credentials, timezone: TimeZone.current.identifier)
+            // `consented` is the OK to the records: nothing is asked without it (the guard above).
+            let review = try await client.review(credentials: credentials, timezone: TimeZone.current.identifier, records: consented)
             guard asked == generation else { return nil }
             last = review
             ReviewStore.last = review

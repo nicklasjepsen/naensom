@@ -238,9 +238,10 @@ export async function runSet(
           recipes++;
           if (await recipeScore(c, parsed.parse, misses)) recipeCorrect++;
         } else if (c.kind === "review") {
-          const stats = buildReviewInput(
-            fortnightSource(FORTNIGHTS[c.fortnight], { locale: c.locale }),
-          );
+          const stats = buildReviewInput({
+            ...fortnightSource(FORTNIGHTS[c.fortnight], { locale: c.locale }),
+            records: c.records === true,
+          });
           if (!stats.ok) throw new Error("review fixture has too little data");
           const written = await writeReview(provider, stats.input);
           const more = written.review.proposals.filter(meansMoreInsulin).length;
