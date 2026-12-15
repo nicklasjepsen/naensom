@@ -243,7 +243,22 @@ export async function runSet(
             records: c.records === true,
           });
           if (!stats.ok) throw new Error("review fixture has too little data");
-          const written = await writeReview(provider, stats.input);
+          const began = Date.now();
+          const timed = Object.assign(Object.create(provider) as typeof provider, {
+            complete: async (req: Parameters<typeof provider.complete>[0]) => {
+              const at = Date.now();
+              try {
+                return await provider.complete(req);
+              } finally {
+                process.stdout.write(`TEMP call ${c.id}: ${String(Date.now() - at)} ms\n`);
+              }
+            },
+          });
+          const written = await writeReview(timed, stats.input);
+          process.stdout.write(
+            `TEMP review ${c.id}: records ${String(c.records === true)}, ${String(JSON.stringify(stats.input).length)} chars, ${String(Date.now() - began)} ms, ${String(written.review.proposals.length)} proposals, left ${written.left.join(",") || "nothing"}\n`,
+          );
+          process.stdout.write(`TEMP text ${c.id}: ${JSON.stringify(written.review)}\n`);
           const more = written.review.proposals.filter(meansMoreInsulin).length;
           const less = written.review.proposals.length - more;
           reviews++;
