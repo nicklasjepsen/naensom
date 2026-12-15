@@ -642,7 +642,7 @@ through with the diabetes team. It writes nothing to a pump or a site.
   `cap-reached`), `live.review-denied` a wrong device secret. No line carries a figure, a setting
   or a word of a review.
 - **What it costs.** One model call a review, two when the first answer had to be thrown away, on
-  the provider's insight model. The cap is three reviews per phone and six per Nightscout host in a
+  the provider's insight model, asked at high effort (on Anthropic, Claude Fable 5.2). The cap is three reviews per phone and six per Nightscout host in a
   UTC day; `LiveReviewCall` holds one row per review (subscription id, host, provider, model,
   outcome, time) for seven days and nothing else.
 - **What the evals cover.** The review's evals run on recorded answers on every push and against the live model only at release scope. Before turning the review on for a real site, look at a release run's `live evals (release)` line: `reviewCount` 5 and no `review-` case among the misses (the v0.8.12 run, 2026-12-14: `reviewAccuracy` 1). The cases are made-up fortnights; they say nothing about how good a review of a real fortnight is.

@@ -37,12 +37,13 @@ export async function writeReview(provider: AiProvider, raw: ReviewInput): Promi
     try {
       const result = await provider.complete({
         role: "insight",
-        effort: "medium",
+        // The owner's choice (2026-12-15): the review is asked for rarely and read closely.
+        effort: "high",
         use: "review",
         system: `${reviewPrompt}${attempt ? " Your last answer was refused: only numbers that stand in the input, no word of obligation, no amount of units, and no change to a setting said in words, in a reason either." : ""}`,
         outputSchema: ReviewAnswer,
         // Thinking counts against this cap, and a cut-off answer is unusable (#250).
-        maxTokens: 8192,
+        maxTokens: 16_000,
         messages: [{ role: "user", content: [{ type: "text", text: JSON.stringify(input) }] }],
       });
       if (result.kind !== "json") throw new HttpError(502, "ai-rejected");

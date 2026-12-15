@@ -37,7 +37,7 @@ export interface CompleteRequest {
   tools?: ToolDefinition[];
   outputSchema?: z.ZodType;
   maxTokens?: number;
-  effort?: "low" | "medium";
+  effort?: "low" | "medium" | "high";
   use?: AiUse;
 }
 export interface VisionRequest {

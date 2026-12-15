@@ -257,7 +257,9 @@ be read, `live.review-failed` a model call that failed, `live.review-denied` a w
 or an unknown id.
 
 **Time.** A model call has 90 seconds (`MODEL_TIMEOUT_MS`), so two calls and the site read stay
-inside the 230 seconds Azure gives an HTTP function. The app waits 180 seconds.
+inside the 230 seconds Azure gives an HTTP function. The app waits 180 seconds. The review asks
+the provider's insight model at high effort (on Anthropic, Claude Fable 5.2); the five eval
+reviews took 14 to 41 seconds each there, one call apiece (2026-12-15).
 
 ## What never reaches a log
 

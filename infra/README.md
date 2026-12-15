@@ -441,7 +441,7 @@ embedding defaults are `text-embedding-3-small` for Azure and `mxbai-embed-large
 Ollama everyday model must support tools and vision for those calls. Unsupported requests fail as
 unavailable; they never switch provider or model silently.
 
-Anthropic uses the plan's role models: Claude Haiku 5.5 (small), Sonnet 5.5 (everyday), Fable 5.1
+Anthropic uses the plan's role models: Claude Haiku 5.5 (small), Sonnet 5.5 (everyday), Fable 5.2
 (insight). Structured output and strict automatic tool calling run through the SDK. Calls have
 20/30/120-second deadlines by role, and all embeddings have a 10-second deadline. Adapters make
 one attempt without automatic retries; the existing capped provider counts attempts and checks
@@ -452,7 +452,7 @@ with `voyage-3.5` at 1024 dimensions. Without `voyage-api-key`, Anthropic advert
 capability and search retains its keyword path. The owner's stated assumption accepts Voyage;
 there is no implicit alternate embedding vendor. `AI_CACHE_EMBED_PROVIDER` selects the configured
 provider for shared-cache enrichment; per-space and shared-cache vectors must use the same model
-to be comparable. Fable 5.1 requires the account's 30-day retention setting; issue #72 tracks the
+to be comparable. Fable 5.2 requires the account's 30-day retention setting; issue #72 tracks the
 owner's confirmation. Weekly input is statistics and family-typed meal titles, never raw readings.
 
 The plan's informational budget at the default caps (`AI_DAILY_CAP=50`, `AI_EMBED_DAILY_CAP=500`,
