@@ -27,7 +27,11 @@ export type LiveLanguage = z.infer<typeof LiveLanguage>;
 
 const mgdl = z.number().int().min(20).max(600);
 
-/** The four colour thresholds in mg/dL, in order; low and high also drive the relay's alerts. */
+/**
+ * Four thresholds in mg/dL, in order. The relay acts on two: `lowMgdl` and `highMgdl`, the levels
+ * of the low and the high reminder. An app build with those reminders' own levels sends them
+ * there and repeats them as the urgent values; an earlier build sends its colour thresholds.
+ */
 export const LiveThresholds = z
   .object({
     urgentLowMgdl: mgdl,

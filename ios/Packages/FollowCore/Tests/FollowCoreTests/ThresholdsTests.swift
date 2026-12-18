@@ -58,6 +58,44 @@ final class ThresholdsTests: XCTestCase {
         XCTAssertEqual(floor.urgentLowMgdl, GlucoseThresholds.minMgdl)
     }
 
+    func testATypedThresholdIsTakenAsItIsBetweenItsNeighbours() {
+        XCTAssertEqual(t.setting(.high, to: 162).highMgdl, 162)
+        XCTAssertEqual(t.setting(.urgentLow, to: 54).urgentLowMgdl, 54)
+        // Past a neighbour it stops beside it, so the four stay in order.
+        let squeezed = t.setting(.low, to: 250)
+        XCTAssertEqual(squeezed.lowMgdl, t.highMgdl - 1)
+        XCTAssertTrue(squeezed.isValid)
+        XCTAssertEqual(t.setting(.urgentHigh, to: 100).urgentHighMgdl, t.highMgdl + 1)
+        XCTAssertEqual(t.setting(.urgentHigh, to: 9_000).urgentHighMgdl, GlucoseThresholds.maxMgdl)
+        XCTAssertEqual(t.setting(.high, to: 162).lowMgdl, t.lowMgdl, "the others do not move")
+    }
+
+    func testATypedLevelIsReadInTheShownUnit() {
+        // mmol/L with a comma or a point, as either keyboard gives it.
+        XCTAssertEqual(Glucose.parse("5,6", unit: .mmolL), 101)
+        XCTAssertEqual(Glucose.parse("5.6", unit: .mmolL), 101)
+        XCTAssertEqual(Glucose.parse(" 10 ", unit: .mmolL), 180)
+        XCTAssertEqual(Glucose.parse("101", unit: .mgdL), 101)
+        // Every tenth comes back as the tenth that was typed.
+        for tenths in 20...250 {
+            let typed = String(format: "%.1f", Double(tenths) / 10)
+            let mgdl = Glucose.parse(typed, unit: .mmolL)
+            XCTAssertEqual(mgdl.map { Glucose.format($0, unit: .mmolL, locale: Locale(identifier: "en")) }, typed)
+        }
+        // Not a number: nothing.
+        for text in ["", " ", ",", "abc", "5,6,7", "-5", "5e2", "٥"] {
+            XCTAssertNil(Glucose.parse(text, unit: .mmolL), text)
+        }
+        // A number no level may be: nothing, so a forgotten comma ("56" for 5,6) changes nothing.
+        XCTAssertNil(Glucose.parse("56", unit: .mmolL))
+        XCTAssertNil(Glucose.parse("1,9", unit: .mmolL))
+        XCTAssertNil(Glucose.parse("5", unit: .mgdL))
+        XCTAssertNil(Glucose.parse("451", unit: .mgdL))
+        XCTAssertNil(Glucose.parse("99999999999999999999", unit: .mgdL))
+        XCTAssertEqual(Glucose.parse("2", unit: .mmolL), GlucoseThresholds.minMgdl)
+        XCTAssertEqual(Glucose.parse("25", unit: .mmolL), GlucoseThresholds.maxMgdl)
+    }
+
     func testSteppingInMgdlMovesByOne() {
         XCTAssertEqual(t.stepped(.urgentHigh, by: 1, unit: .mgdL).urgentHighMgdl, 261)
         XCTAssertEqual(t.stepped(.urgentHigh, by: 1000, unit: .mgdL).urgentHighMgdl, GlucoseThresholds.maxMgdl)

@@ -110,7 +110,9 @@ and stores no reading history, only the newest reading's time.
 
 **Register.** The app posts its Nightscout address and `readable` token, its push tokens
 (push-to-start, the current activity's, and the app's own device token for alerts), the APNs
-environment, unit, the four thresholds, `alertsOn` with the low and the high reminder's own
+environment, unit, the four thresholds (only `lowMgdl` and `highMgdl` are acted on, for the low and
+the high reminder; an app build from 2026-12-18 on sends those two reminders' own levels there and
+repeats them as the urgent values, an earlier one its colour thresholds), `alertsOn` with the low and the high reminder's own
 switches (`lowAlertsOn`, `highAlertsOn`: left out by an app built before them, which has one switch
 for both, and then both are on), the two trend levels (`risingFastMgdl`,
 `fallingFastMgdl`: a level in mg/dL, `null` for off, left out by an app built before them, which

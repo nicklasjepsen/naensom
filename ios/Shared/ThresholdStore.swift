@@ -52,8 +52,21 @@ enum ThresholdStore {
 enum SettingsStore {
     private static let key = "settings"
 
+    /// A copy saved before the low and the high reminder had levels of their own reads with the
+    /// colours' low and high as its two, which is what they followed until then.
     static func load() -> FollowSettings {
-        FollowSettings.load(ThresholdStore.defaults.data(forKey: key))
+        FollowSettings.load(ThresholdStore.defaults.data(forKey: key), earlierLevels: ThresholdStore.current)
+    }
+
+    /// The app's read at launch. A copy saved by an earlier build is saved again in today's shape,
+    /// so the levels it just got from the colours are its own from now on and stay where they are
+    /// when a colour is changed. Nothing stored (a new phone, or a phone not unlocked yet) writes
+    /// nothing.
+    static func loadAndUpgrade() -> FollowSettings {
+        let stored = ThresholdStore.defaults.data(forKey: key)
+        let settings = load()
+        if let stored, settings.encoded() != stored { save(settings) }
+        return settings
     }
 
     static func save(_ settings: FollowSettings) {

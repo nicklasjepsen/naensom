@@ -42,7 +42,6 @@ final class RelayClientTests: XCTestCase {
         RelayRegistration.make(
             source: source ?? .nightscout(site: site, token: "fixture-token"),
             settings: FollowSettings(unit: .mmolL, liveActivityOn: liveOn, alertsOn: alertsOn, curveWindow: .sixHours),
-            thresholds: .nightscoutDefaults,
             tokens: LivePushTokens(pushToStart: "aa01", activity: "bb02", activityStartedAt: started, device: "cc03"),
             language: .da,
             environment: .sandbox
@@ -79,10 +78,12 @@ final class RelayClientTests: XCTestCase {
         XCTAssertEqual(body["highAlertsOn"] as? Bool, true)
         XCTAssertEqual(body["language"] as? String, "da")
         let thresholds = try XCTUnwrap(body["thresholds"] as? [String: Any])
-        XCTAssertEqual(thresholds["urgentLowMgdl"] as? Int, 55)
+        // The low and the high reminder's levels; the urgent values repeat them (the relay does
+        // not act on those, and the colours stay on the phone).
+        XCTAssertEqual(thresholds["urgentLowMgdl"] as? Int, 80)
         XCTAssertEqual(thresholds["lowMgdl"] as? Int, 80)
         XCTAssertEqual(thresholds["highMgdl"] as? Int, 180)
-        XCTAssertEqual(thresholds["urgentHighMgdl"] as? Int, 260)
+        XCTAssertEqual(thresholds["urgentHighMgdl"] as? Int, 180)
         // Both trend reminders are off: present as null, which turns them off at the relay too.
         XCTAssertTrue(body["risingFastMgdl"] is NSNull)
         XCTAssertTrue(body["fallingFastMgdl"] is NSNull)
@@ -99,7 +100,7 @@ final class RelayClientTests: XCTestCase {
         func body() throws -> [String: Any] {
             let registration = RelayRegistration.make(
                 source: .nightscout(site: site, token: "fixture-token"), settings: settings,
-                thresholds: .nightscoutDefaults, tokens: tokens, language: .da, environment: .sandbox
+                tokens: tokens, language: .da, environment: .sandbox
             )
             return try json(RelayClient(transport: ScriptedTransport([])).registerRequest(registration, credentials: nil))
         }
@@ -128,6 +129,60 @@ final class RelayClientTests: XCTestCase {
         XCTAssertEqual(sent["deviceToken"] as? String, "cc03")
     }
 
+    func testTheRemindersOwnLevelsAreWhatTheRelayGets() throws {
+        var settings = FollowSettings(unit: .mmolL, liveActivityOn: true, alertsOn: true, curveWindow: .sixHours)
+        settings.setLevel(70, of: .low)
+        settings.setLevel(250, of: .high)
+        let tokens = LivePushTokens(pushToStart: "aa01", activity: "bb02", activityStartedAt: started, device: "cc03")
+        let registration = RelayRegistration.make(
+            source: .nightscout(site: site, token: "fixture-token"), settings: settings,
+            tokens: tokens, language: .da, environment: .sandbox
+        )
+        XCTAssertEqual(registration.thresholds, GlucoseThresholds(urgentLowMgdl: 70, lowMgdl: 70, highMgdl: 250, urgentHighMgdl: 250))
+        let body = try json(RelayClient(transport: ScriptedTransport([])).registerRequest(registration, credentials: nil))
+        let thresholds = try XCTUnwrap(body["thresholds"] as? [String: Any])
+        XCTAssertEqual(thresholds["lowMgdl"] as? Int, 70)
+        XCTAssertEqual(thresholds["highMgdl"] as? Int, 250)
+        // In the order the relay's contract asks for: urgent low ≤ low < high ≤ urgent high.
+        XCTAssertEqual(thresholds["urgentLowMgdl"] as? Int, 70)
+        XCTAssertEqual(thresholds["urgentHighMgdl"] as? Int, 250)
+    }
+
+    func testWithRemindersOffTheRelayGetsNoReminderAndNoDeviceToken() throws {
+        var settings = FollowSettings(unit: .mmolL, liveActivityOn: true, alertsOn: true, curveWindow: .sixHours)
+        settings.setOn(true, for: .risingFast)
+        settings.setOn(true, for: .fallingFast)
+        let tokens = LivePushTokens(pushToStart: "aa01", activity: "bb02", activityStartedAt: started, device: "cc03")
+        func body() throws -> [String: Any] {
+            let registration = RelayRegistration.make(
+                source: .nightscout(site: site, token: "fixture-token"), settings: settings,
+                tokens: tokens, language: .da, environment: .sandbox
+            )
+            return try json(RelayClient(transport: ScriptedTransport([])).registerRequest(registration, credentials: nil))
+        }
+        var sent = try body()
+        XCTAssertEqual(sent["alertsOn"] as? Bool, true)
+        XCTAssertEqual(sent["risingFastMgdl"] as? Int, 144)
+        XCTAssertEqual(sent["deviceToken"] as? String, "cc03")
+
+        settings.remindersOn = false
+        sent = try body()
+        XCTAssertEqual(sent["alertsOn"] as? Bool, false, "nor the reminder for no new readings")
+        XCTAssertEqual(sent["lowAlertsOn"] as? Bool, false)
+        XCTAssertEqual(sent["highAlertsOn"] as? Bool, false)
+        XCTAssertTrue(sent["risingFastMgdl"] is NSNull)
+        XCTAssertTrue(sent["fallingFastMgdl"] is NSNull)
+        XCTAssertTrue(sent["deviceToken"] is NSNull, "nothing to send a reminder to")
+        // The Live Activity is no reminder: its tokens stay.
+        XCTAssertEqual(sent["activityPushToken"] as? String, "bb02")
+        XCTAssertEqual(sent["pushToStartToken"] as? String, "aa01")
+
+        settings.remindersOn = true
+        sent = try body()
+        XCTAssertEqual(sent["lowAlertsOn"] as? Bool, true, "each reminder is where it was")
+        XCTAssertEqual(sent["fallingFastMgdl"] as? Int, 108)
+    }
+
     func testATrendReminderSendsItsLevelAndTheDeviceToken() throws {
         // Only falling fast is on, the low/high reminders are off.
         var settings = FollowSettings(unit: .mmolL, liveActivityOn: true, alertsOn: false, curveWindow: .sixHours)
@@ -135,7 +190,7 @@ final class RelayClientTests: XCTestCase {
         func make() -> RelayRegistration {
             RelayRegistration.make(
                 source: .nightscout(site: site, token: "fixture-token"), settings: settings,
-                thresholds: .nightscoutDefaults, tokens: tokens, language: .da, environment: .sandbox
+                tokens: tokens, language: .da, environment: .sandbox
             )
         }
         XCTAssertNil(make().deviceToken, "no reminder the relay sends is on")

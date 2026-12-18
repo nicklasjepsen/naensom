@@ -109,6 +109,22 @@ public enum Glucose {
         }
     }
 
+    /// A level typed in the shown unit, in mg/dL: "5,6" or "5.6" in mmol/L, "101" in mg/dL. Nil for
+    /// anything that is not a plain number, and for a number no level may be (under 2.0 or over
+    /// 25.0 mmol/L): "56" typed for 5,6 changes nothing instead of becoming the highest level there is.
+    public static func parse(_ text: String, unit: GlucoseUnit) -> Int? {
+        let typed = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        guard !typed.isEmpty, typed.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }),
+              let value = Double(typed), value < 10_000
+        else { return nil }
+        let mgdl: Int
+        switch unit {
+        case .mmolL: mgdl = toMgdl(value)
+        case .mgdL: mgdl = Int(value.rounded(.toNearestOrAwayFromZero))
+        }
+        return (GlucoseThresholds.minMgdl...GlucoseThresholds.maxMgdl).contains(mgdl) ? mgdl : nil
+    }
+
     /// The signed change since the previous reading in the chosen unit, with a real minus sign;
     /// nil without a previous reading, or when the two are more than 12 minutes apart.
     public static func formatDelta(

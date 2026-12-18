@@ -157,7 +157,7 @@ public struct InsulinDay: Equatable, Sendable {
 extension RangeSummary {
     /// One calendar day: the readings from `day.start` up to `day.end`, or up to now when the day
     /// is not over, counted by time like a curve window.
-    public init(_ readings: [Reading], day: DateInterval, thresholds: GlucoseThresholds, now: Date) {
+    public init(_ readings: [Reading], day: DateInterval, thresholds: GlucoseThresholds = RangeSummary.target, now: Date) {
         let end = min(day.end, now)
         let points = readings.filter { $0.at >= day.start && $0.at < end }.sorted { $0.at < $1.at }
         self.init(points: points, span: max(0, end.timeIntervalSince(day.start)), end: end, thresholds: thresholds)

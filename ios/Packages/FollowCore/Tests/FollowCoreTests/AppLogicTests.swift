@@ -332,6 +332,97 @@ final class FollowSettingsTests: XCTestCase {
         XCTAssertFalse(String(decoding: on.encoded(), as: UTF8.self).contains(#""alertsOn""#), "the old key is not written again")
     }
 
+    func testTheLowAndTheHighReminderHaveTheirOwnLevels() {
+        var settings = FollowSettings.load(nil)
+        XCTAssertEqual(settings.level(of: .low), 80, "4.4 mmol/L until the user picks")
+        XCTAssertEqual(settings.level(of: .high), 180, "10.0 mmol/L")
+
+        // Typed in: the value itself, and the other level does not move.
+        settings.setLevel(70, of: .low)
+        settings.setLevel(250, of: .high)
+        XCTAssertEqual(settings.level(of: .low), 70)
+        XCTAssertEqual(settings.level(of: .high), 250)
+        // The low one stays under the high one, whichever is typed.
+        settings.setLevel(300, of: .low)
+        XCTAssertEqual(settings.level(of: .low), 249)
+        settings.setLevel(70, of: .low)
+        settings.setLevel(40, of: .high)
+        XCTAssertEqual(settings.level(of: .high), 71)
+        settings.setLevel(9_000, of: .high)
+        XCTAssertEqual(settings.level(of: .high), GlucoseThresholds.maxMgdl)
+        settings.setLevel(-3, of: .low)
+        XCTAssertEqual(settings.level(of: .low), GlucoseThresholds.minMgdl)
+
+        // A step is 0.1 mmol/L from the value as shown, or 1 mg/dL.
+        settings.setLevel(70, of: .low)
+        settings.setLevel(180, of: .high)
+        settings.stepLevel(of: .low, by: 1)
+        XCTAssertEqual(Glucose.format(settings.level(of: .low), unit: .mmolL, locale: Locale(identifier: "da")), "4,0")
+        settings.unit = .mgdL
+        settings.stepLevel(of: .high, by: -2)
+        XCTAssertEqual(settings.level(of: .high), 178)
+        settings.stepLevel(of: .high, by: -1_000)
+        XCTAssertEqual(settings.level(of: .high), settings.level(of: .low) + 1)
+
+        // The levels are kept whether or not the reminders are on.
+        XCTAssertFalse(settings.isOn(.low))
+        XCTAssertEqual(FollowSettings.load(settings.encoded()), settings)
+        // A damaged pair goes back to the defaults together.
+        let damaged = FollowSettings.load(Data(#"{"lowAlertMgdl":200,"highAlertMgdl":100}"#.utf8))
+        XCTAssertEqual(damaged.level(of: .low), 80)
+        XCTAssertEqual(damaged.level(of: .high), 180)
+    }
+
+    func testACopyFromBeforeTheLevelsStartsThemAtTheColoursTheyFollowed() {
+        // Until 2026-12-18 the two reminders followed the colours' low and high.
+        let colours = GlucoseThresholds(urgentLowMgdl: 54, lowMgdl: 72, highMgdl: 162, urgentHighMgdl: 250)
+        let old = Data(#"{"lowAlertsOn":true,"highAlertsOn":true,"unit":"mmolL"}"#.utf8)
+        let upgraded = FollowSettings.load(old, earlierLevels: colours)
+        XCTAssertEqual(upgraded.level(of: .low), 72)
+        XCTAssertEqual(upgraded.level(of: .high), 162)
+        XCTAssertTrue(upgraded.remindersOn, "and reminders as a whole are on, as they were")
+        XCTAssertTrue(upgraded.isActive(.low))
+        // Saved again, the levels are the settings' own: the colours no longer move them.
+        let other = GlucoseThresholds.nightscoutDefaults
+        let again = FollowSettings.load(upgraded.encoded(), earlierLevels: other)
+        XCTAssertEqual(again, upgraded)
+        XCTAssertNotEqual(upgraded.encoded(), old, "the app saves the upgraded copy once")
+        // Nothing stored (a new phone): the defaults, whatever the colours are.
+        XCTAssertEqual(FollowSettings.load(nil, earlierLevels: colours).level(of: .low), 80)
+    }
+
+    func testRemindersOffStopsEveryReminderAndKeepsEachChoice() {
+        var settings = FollowSettings.defaults
+        XCTAssertTrue(settings.remindersOn, "on unless the user turns it off")
+        settings.setOn(true, for: .low)
+        settings.setOn(true, for: .risingFast)
+        settings.changeRemindersOn = true
+        XCTAssertTrue(settings.isActive(.low))
+        XCTAssertFalse(settings.isActive(.high), "one that is off stays off")
+        XCTAssertTrue(settings.isActive(.risingFast))
+        XCTAssertTrue(settings.changeRemindersActive)
+
+        settings.remindersOn = false
+        XCTAssertFalse(settings.isActive(.low))
+        XCTAssertFalse(settings.isActive(.risingFast))
+        XCTAssertFalse(settings.changeRemindersActive)
+        XCTAssertFalse(settings.alertsOn)
+        XCTAssertFalse(settings.wantsRelayReminders)
+        XCTAssertNil(settings.relayLevel(of: .risingFast))
+        // Each switch and level is where it was, for when reminders are on again.
+        XCTAssertTrue(settings.isOn(.low))
+        XCTAssertTrue(settings.isOn(.risingFast))
+        XCTAssertTrue(settings.changeRemindersOn)
+        let kept = FollowSettings.load(settings.encoded())
+        XCTAssertEqual(kept, settings)
+        XCTAssertFalse(kept.remindersOn)
+
+        settings.remindersOn = true
+        XCTAssertTrue(settings.isActive(.low))
+        XCTAssertTrue(settings.wantsRelayReminders)
+        XCTAssertEqual(settings.relayLevel(of: .risingFast), 144)
+    }
+
     func testTrendRemindersAreOffWithTheirDefaultLevels() {
         let settings = FollowSettings.load(nil)
         for reminder in TrendReminder.allCases {
@@ -383,6 +474,11 @@ final class FollowSettingsTests: XCTestCase {
         XCTAssertEqual(settings.level(of: .fallingFast), TrendReminder.levelRange.lowerBound)
         settings.stepLevel(of: .risingFast, by: 1_000)
         XCTAssertEqual(settings.level(of: .risingFast), TrendReminder.levelRange.upperBound)
+        // Typed in: the value itself, inside the same bounds.
+        settings.setLevel(162, of: .risingFast)
+        XCTAssertEqual(settings.level(of: .risingFast), 162)
+        settings.setLevel(9_000, of: .fallingFast)
+        XCTAssertEqual(settings.level(of: .fallingFast), TrendReminder.levelRange.upperBound)
         // A damaged copy is brought back inside them.
         let damaged = FollowSettings.load(Data(#"{"risingFastOn":true,"risingFastMgdl":9000,"fallingFastMgdl":-4}"#.utf8))
         XCTAssertTrue(damaged.risingFastOn)

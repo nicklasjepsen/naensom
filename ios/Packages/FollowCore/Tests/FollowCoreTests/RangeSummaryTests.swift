@@ -24,6 +24,29 @@ final class RangeSummaryTests: XCTestCase {
         XCTAssertEqual(summary.averageMgdl, 138)
     }
 
+    func testCountsAgainstTheRecommendedRangeWhateverTheColoursAre() {
+        // 3.9–10.0 mmol/L (70–180 mg/dL), both ends in target.
+        let target = RangeSummary.target
+        XCTAssertEqual(Glucose.band(70, thresholds: target), .inRange)
+        XCTAssertEqual(Glucose.band(180, thresholds: target), .inRange)
+        XCTAssertEqual(Glucose.band(69, thresholds: target), .low)
+        XCTAssertEqual(Glucose.band(181, thresholds: target), .high)
+        // The outer bands of the bar: under 3.0 mmol/L (54 mg/dL) and over 13.9 mmol/L (250 mg/dL).
+        XCTAssertEqual(Glucose.band(54, thresholds: target), .low)
+        XCTAssertEqual(Glucose.band(53, thresholds: target), .urgentLow)
+        XCTAssertEqual(Glucose.band(250, thresholds: target), .high)
+        XCTAssertEqual(Glucose.band(251, thresholds: target), .urgentHigh)
+        XCTAssertEqual(Glucose.format(target.lowMgdl, unit: .mmolL, locale: Locale(identifier: "da")), "3,9")
+        XCTAssertEqual(Glucose.format(target.highMgdl, unit: .mmolL, locale: Locale(identifier: "da")), "10,0")
+
+        // 75 mg/dL is under Nightscout's low colour (80) and in target; a summary that is given
+        // no range counts against the recommended one.
+        let values = Array(repeating: 75, count: 18) + Array(repeating: 185, count: 18)
+        let readings = series(values, startMinutesAgo: 180)
+        XCTAssertEqual(RangeSummary(readings, window: .threeHours, now: now).percentages, [.inTarget: 50, .above: 50, .below: 0])
+        XCTAssertEqual(RangeSummary(readings, window: .threeHours, thresholds: t, now: now).percentages, [.inTarget: 0, .above: 50, .below: 50])
+    }
+
     func testEveryReadingStoredTwiceChangesNothing() {
         let values = Array(repeating: 120, count: 18) + Array(repeating: 200, count: 18)
         let once = series(values, startMinutesAgo: 180)

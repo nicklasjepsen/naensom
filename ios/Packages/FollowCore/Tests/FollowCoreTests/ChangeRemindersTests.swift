@@ -19,6 +19,17 @@ final class ChangeRemindersTests: XCTestCase {
         XCTAssertTrue(FollowSettings.load(on.encoded()).changeRemindersOn)
     }
 
+    func testNothingIsPlannedOrCurrentWhileRemindersAsAWholeAreOff() {
+        var settings = on
+        settings.remindersOn = false
+        let changes = PumpChanges(cartridgeAt: ago(2 * day), cannulaAt: ago(5 * day), sensorAt: ago(4 * day))
+        XCTAssertEqual(ChangeReminders.plan(changes: changes, settings: settings, snoozes: [:], now: now), [])
+        XCTAssertEqual(ChangeReminders.current(changes: changes, settings: settings, snoozes: [:], now: now), [])
+        XCTAssertTrue(settings.changeRemindersOn, "its own switch is where it was")
+        settings.remindersOn = true
+        XCTAssertFalse(ChangeReminders.plan(changes: changes, settings: settings, snoozes: [:], now: now).isEmpty)
+    }
+
     func testTheFourSnoozeChoices() {
         XCTAssertEqual(ChangeSnoozeChoice.allCases.map(\.interval), [600, 1800, 7200, 86_400])
     }

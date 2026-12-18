@@ -220,7 +220,7 @@ private struct DayContent: View {
             if !points.isEmpty {
                 RangeSummaryPanel(
                     title: L("history.range.title"),
-                    summary: RangeSummary(data.readings, day: data.day, thresholds: follow.thresholds, now: now)
+                    summary: RangeSummary(data.readings, day: data.day, now: now)
                 )
             }
             if let insulin, !insulin.isEmpty {

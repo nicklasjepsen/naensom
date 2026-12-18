@@ -50,6 +50,7 @@
 "range.highest" = "Højest";
 "range.lowest" = "Lavest";
 "range.partial" = "Bygger på %@ med målinger.";
+"range.target" = "Målet er %@–%@ %@, det anbefalede område.";
 "range.show" = "Tryk for at se tid i målet";
 "range.hide" = "Tryk for at skjule tid i målet";
 
@@ -61,15 +62,20 @@
 "settings.following.demo" = "Demoen (opdigtede målinger)";
 "settings.unit" = "Enhed";
 "settings.colours" = "Farver";
-"settings.colours.footer" = "Grøn fra lav til høj, gul uden for, rød ved eller forbi de akutte værdier, grå når målingen er mere end 15 minutter gammel. Kun farver: de slår ikke alarm.";
+"settings.colours.footer" = "Grøn fra lav til høj, gul uden for, rød ved eller forbi de akutte værdier, grå når målingen er mere end 15 minutter gammel. Kun farver: de slår ikke alarm, og påmindelserne har deres egne niveauer.";
 "settings.colours.reset" = "Brug Nightscout-sidens værdier";
 "settings.colours.resetDefaults" = "Brug standardværdierne";
 "settings.live" = "Live Activity";
 "settings.live.footer" = "Viser blodsukkeret på låseskærmen og i Dynamic Island. nænsoms server holder det opdateret, også når appen er lukket. Er den slået til, starter den igen, hver gang appen åbnes og ingen vises.";
+"settings.reminders" = "Alle påmindelser";
+"settings.reminders.footer" = "Slår alle påmindelser til eller fra på én gang. Herunder vælger du, hvilke du vil have.";
+"settings.reminders.footer.off" = "Alle påmindelser er slået fra. Dine valg er gemt og gælder igen, når du slår dem til.";
 "settings.alerts" = "Påmindelser ved lav og høj";
 "settings.alerts.low" = "Lav";
+"settings.alerts.low.level" = "Under";
 "settings.alerts.high" = "Høj";
-"settings.alerts.footer" = "En besked, når blodsukkeret går under lav eller over høj, for hver af dem, du har slået til. Er mindst én slået til, kommer der også en besked, når der ikke er kommet nye målinger i 20 minutter. Det er en påmindelse: den følger lydløs og Fokus som alle andre beskeder og erstatter ikke CGM-appens alarmer.";
+"settings.alerts.high.level" = "Over";
+"settings.alerts.footer" = "En besked, når blodsukkeret går under eller over det niveau, du har valgt, for hver af dem, du har slået til. Niveauerne er påmindelsernes egne og følger ikke farverne. Er mindst én slået til, kommer der også en besked, når der ikke er kommet nye målinger i 20 minutter. Det er en påmindelse: den følger lydløs og Fokus som alle andre beskeder og erstatter ikke CGM-appens alarmer.";
 "settings.alerts.denied" = "Beskeder er slået fra for nænsom. Giv lov i Indstillinger.";
 "settings.trend" = "Påmindelser ved hurtig ændring";
 "settings.trend.rising" = "Stiger hurtigt";

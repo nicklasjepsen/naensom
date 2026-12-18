@@ -31,10 +31,11 @@ final class ChangeReminderController: ObservableObject {
     }
 
     /// Brings what is waiting in line with the changes just read. Without changes (nothing read
-    /// yet in this run of the app) it leaves what is waiting alone; with the reminders off
-    /// everything goes at once, read or not, so turning them off never waits for the site.
+    /// yet in this run of the app) it leaves what is waiting alone; with the reminders off, by
+    /// their own switch or the one over every reminder, everything goes at once, read or not, so
+    /// turning them off never waits for the site.
     func sync(changes: PumpChanges?, settings: FollowSettings, now: Date = Date()) {
-        guard settings.changeRemindersOn else {
+        guard settings.changeRemindersActive else {
             clear()
             return
         }

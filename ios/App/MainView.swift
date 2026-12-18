@@ -332,7 +332,7 @@ private struct PumpChangesSection: View {
                             .labelsHidden()
                         }
                     }
-                    if follow.settings.changeRemindersOn, follow.source?.isDemo == false, countdown.isPastDue {
+                    if follow.settings.changeRemindersActive, follow.source?.isDemo == false, countdown.isPastDue {
                         if let snooze = reminders.snoozes[part], snooze.holds(for: lastAt, now: now) {
                             Text(L("changes.snoozed", Self.time(snooze.until)))
                         }

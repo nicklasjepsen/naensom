@@ -2,7 +2,8 @@ import FollowCore
 import SwiftUI
 
 /// Time in target for the hours the curve shows, opened by a tap on the value: the share of the
-/// time in the target range as the large figure, a bar from low to high in the reading colours,
+/// time in the target range (`RangeSummary.target`: the recommended 3.9–10.0 mmol/L, named under
+/// the figures, and no setting) as the large figure, a bar from low to high in the reading colours,
 /// the time above and below, the average, and the lowest and highest reading with their times.
 /// It follows the curve's 3/6/12/24-hour choice. Colour is never the only signal: every share is
 /// also a figure in words. When the readings leave part of the hours out, it says how much time it
@@ -15,7 +16,7 @@ struct RangeSummaryCard: View {
             let window = follow.settings.curveWindow
             RangeSummaryPanel(
                 title: L("range.title", window.hours),
-                summary: RangeSummary(follow.readings, window: window, thresholds: follow.thresholds, now: context.date)
+                summary: RangeSummary(follow.readings, window: window, now: context.date)
             )
         }
     }
@@ -79,11 +80,18 @@ struct RangeSummaryPanel: View {
                 figure(L("range.lowest"), mgdl: lowest.mgdl, at: lowest.at)
             }
         }
-        if !summary.isComplete {
-            Text(L("range.partial", duration(summary.covered)))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 4) {
+            if !summary.isComplete {
+                Text(L("range.partial", duration(summary.covered)))
+            }
+            Text(L("range.target", level(RangeSummary.target.lowMgdl), level(RangeSummary.target.highMgdl), follow.settings.unit.label))
         }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+    }
+
+    private func level(_ mgdl: Int) -> String {
+        Glucose.format(mgdl, unit: follow.settings.unit, locale: AppLanguage.locale)
     }
 
     /// "Over målet   21 %   1 t 15 min"; the time is left out when there was none.

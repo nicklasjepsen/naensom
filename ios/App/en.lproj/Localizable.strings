@@ -50,6 +50,7 @@
 "range.highest" = "Highest";
 "range.lowest" = "Lowest";
 "range.partial" = "Based on %@ of readings.";
+"range.target" = "The target is %@–%@ %@, the recommended range.";
 "range.show" = "Tap to see time in target";
 "range.hide" = "Tap to hide time in target";
 
@@ -61,15 +62,20 @@
 "settings.following.demo" = "The demo (made-up readings)";
 "settings.unit" = "Unit";
 "settings.colours" = "Colours";
-"settings.colours.footer" = "Green from low to high, yellow outside it, red at or beyond the urgent values, grey when the reading is more than 15 minutes old. Colours only: they raise no alarm.";
+"settings.colours.footer" = "Green from low to high, yellow outside it, red at or beyond the urgent values, grey when the reading is more than 15 minutes old. Colours only: they raise no alarm, and the reminders have levels of their own.";
 "settings.colours.reset" = "Use the Nightscout site's values";
 "settings.colours.resetDefaults" = "Use the standard values";
 "settings.live" = "Live Activity";
 "settings.live.footer" = "Shows the glucose on the lock screen and in the Dynamic Island, kept up to date by nænsom's server even when the app is closed. While it is on, it starts again whenever the app opens and none is showing.";
+"settings.reminders" = "All reminders";
+"settings.reminders.footer" = "Turns all reminders on or off at once. Below, you choose which ones you want.";
+"settings.reminders.footer.off" = "All reminders are off. Your choices are kept and apply again when you turn them on.";
 "settings.alerts" = "Low and high reminders";
 "settings.alerts.low" = "Low";
+"settings.alerts.low.level" = "Below";
 "settings.alerts.high" = "High";
-"settings.alerts.footer" = "A notification when the glucose goes below low or above high, for each of the two you have turned on. With at least one on, there is also a notification when no new readings have come for 20 minutes. It is a reminder: it follows silent mode and Focus like any notification, and it does not replace the CGM app's alarms.";
+"settings.alerts.high.level" = "Above";
+"settings.alerts.footer" = "A notification when the glucose goes below or above the level you chose, for each of the two you have turned on. The levels are the reminders' own and do not follow the colours. With at least one on, there is also a notification when no new readings have come for 20 minutes. It is a reminder: it follows silent mode and Focus like any notification, and it does not replace the CGM app's alarms.";
 "settings.alerts.denied" = "Notifications are off for nænsom. Allow them in Settings.";
 "settings.trend" = "Reminders for fast changes";
 "settings.trend.rising" = "Rising fast";

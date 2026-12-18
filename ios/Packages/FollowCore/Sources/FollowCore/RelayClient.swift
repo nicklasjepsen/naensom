@@ -111,9 +111,11 @@ public struct RelayRegistration: Equatable, Sendable {
 
     /// The registration for the app's current state. With the Live Activity off the relay gets no
     /// activity tokens, so it can neither update nor restart one; with every reminder it sends off
-    /// (low, high, rising fast, falling fast) it gets no device token.
+    /// (low, high, rising fast, falling fast), each by itself or all at once (`remindersOn`), it
+    /// gets no device token. Its `thresholds` are the low and the high reminder's levels
+    /// (`relayThresholds`), not the colours.
     public static func make(
-        source: FollowSource, settings: FollowSettings, thresholds: GlucoseThresholds, tokens: LivePushTokens,
+        source: FollowSource, settings: FollowSettings, tokens: LivePushTokens,
         language: Language, environment: APNsEnvironment
     ) -> RelayRegistration {
         let live = settings.liveActivityOn
@@ -126,9 +128,9 @@ public struct RelayRegistration: Equatable, Sendable {
             deviceToken: settings.wantsRelayReminders ? tokens.device : nil,
             apnsEnvironment: environment,
             unit: settings.unit,
-            thresholds: thresholds,
-            lowAlertsOn: settings.isOn(.low),
-            highAlertsOn: settings.isOn(.high),
+            thresholds: settings.relayThresholds,
+            lowAlertsOn: settings.isActive(.low),
+            highAlertsOn: settings.isActive(.high),
             language: language,
             risingFastMgdl: settings.relayLevel(of: .risingFast),
             fallingFastMgdl: settings.relayLevel(of: .fallingFast)

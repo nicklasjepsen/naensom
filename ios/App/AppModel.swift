@@ -50,17 +50,22 @@ final class AppModel: ObservableObject {
         follow.onNewReading = { [weak self] current, previous in
             self?.newReading(current, previous)
         }
+        // The colours are drawn on the phone: the relay has no part in them.
         follow.onThresholdsChanged = { [weak self] in
             self?.live.redraw()
             WidgetSync.reload()
-            self?.scheduleSync()
         }
         live.observe()
         // The device token is asked for again on every start of the process; it can change.
-        if follow.settings.wantsRelayReminders || follow.settings.changeRemindersOn {
-            Task { await notifications.registerIfAllowed(remote: follow.settings.wantsRelayReminders) }
-        }
+        registerForReminders()
         refreshChangesForReminders()
+    }
+
+    /// With a reminder in force: sees whether notifications are still allowed and, for the ones
+    /// the relay sends, asks for the device token again, without asking the user anything.
+    private func registerForReminders() {
+        guard follow.settings.wantsRelayReminders || follow.settings.changeRemindersActive else { return }
+        Task { await notifications.registerIfAllowed(remote: follow.settings.wantsRelayReminders) }
     }
 
     /// Once, when the first window appears.
@@ -218,17 +223,35 @@ final class AppModel: ObservableObject {
         follow.update { $0.curveWindow = window }
     }
 
+    /// The colours: the Live Activity and the widgets draw with them at once. They are no part of
+    /// the registration, so the relay hears nothing.
     func step(_ kind: GlucoseThresholds.Kind, by steps: Int) {
         follow.step(kind, by: steps)
         live.redraw()
         WidgetSync.reload()
-        scheduleSync()
+    }
+
+    /// A colour threshold typed in, in mg/dL.
+    func setThreshold(_ kind: GlucoseThresholds.Kind, to mgdl: Int) {
+        follow.set(kind, to: mgdl)
+        live.redraw()
+        WidgetSync.reload()
     }
 
     func resetThresholds() {
         follow.resetThresholds()
         live.redraw()
         WidgetSync.reload()
+    }
+
+    /// The one switch over every reminder. Off, the relay is told to send none and gets no device
+    /// token, and nothing waits on the phone; each reminder keeps its own switch and level. On,
+    /// the ones that were on are in force again: permission was given when each was turned on, so
+    /// nothing is asked.
+    func setReminders(_ on: Bool) {
+        follow.update { $0.remindersOn = on }
+        if on { registerForReminders() }
+        syncChangeReminders()
         scheduleSync()
     }
 
@@ -245,6 +268,18 @@ final class AppModel: ObservableObject {
             follow.update { $0.setOn(allowed, for: reminder) }
             scheduleSync()
         }
+    }
+
+    /// One stepper step of the level the low or the high reminder applies from.
+    func stepRangeLevel(_ reminder: RangeReminder, by steps: Int) {
+        follow.update { $0.stepLevel(of: reminder, by: steps) }
+        scheduleSync()
+    }
+
+    /// That level typed in, in mg/dL.
+    func setRangeLevel(_ reminder: RangeReminder, to mgdl: Int) {
+        follow.update { $0.setLevel(mgdl, of: reminder) }
+        scheduleSync()
     }
 
     /// A rising-fast or falling-fast reminder on asks for notification permission first, like the
@@ -265,6 +300,12 @@ final class AppModel: ObservableObject {
     /// One stepper step of the level a trend reminder applies from.
     func stepTrendLevel(_ reminder: TrendReminder, by steps: Int) {
         follow.update { $0.stepLevel(of: reminder, by: steps) }
+        scheduleSync()
+    }
+
+    /// That level typed in, in mg/dL.
+    func setTrendLevel(_ reminder: TrendReminder, to mgdl: Int) {
+        follow.update { $0.setLevel(mgdl, of: reminder) }
         scheduleSync()
     }
 
@@ -296,7 +337,7 @@ final class AppModel: ObservableObject {
     /// app has either way: a read that was skipped (one was just made) may already have brought a
     /// newer change than the one the notification was about, and that one's due time then stands.
     func changeReminderAction(_ action: String, part: String?, lastAt: Double?) async {
-        guard follow.settings.changeRemindersOn, follow.source != nil else { return }
+        guard follow.settings.changeRemindersActive, follow.source != nil else { return }
         guard changeReminders.handle(action: action, part: part, lastAt: lastAt, settings: follow.settings) else { return }
         await follow.refreshPumpChanges()
         syncChangeReminders()
@@ -310,7 +351,7 @@ final class AppModel: ObservableObject {
     }
 
     private func refreshChangesForReminders() {
-        guard follow.settings.changeRemindersOn, follow.source != nil else { return }
+        guard follow.settings.changeRemindersActive, follow.source != nil else { return }
         Task { await follow.refreshPumpChanges() }
     }
 
@@ -378,7 +419,6 @@ final class AppModel: ObservableObject {
         var registration = RelayRegistration.make(
             source: source,
             settings: follow.settings,
-            thresholds: follow.thresholds,
             tokens: tokens,
             language: AppLanguage.current,
             environment: RelaySync.environment

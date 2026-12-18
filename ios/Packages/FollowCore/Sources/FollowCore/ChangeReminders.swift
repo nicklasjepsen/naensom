@@ -66,7 +66,7 @@ public enum ChangeReminders {
     public static func plan(
         changes: PumpChanges, settings: FollowSettings, snoozes: [PumpPart: ChangeSnooze], now: Date
     ) -> [ChangeReminder] {
-        guard settings.changeRemindersOn else { return [] }
+        guard settings.changeRemindersActive else { return [] }
         return PumpPart.allCases.compactMap { part in
             guard let lastAt = changes[part],
                   let dueAt = PumpCountdown.dueAt(lastAt: lastAt, days: settings.days(for: part))
@@ -94,7 +94,7 @@ public enum ChangeReminders {
     public static func current(
         changes: PumpChanges, settings: FollowSettings, snoozes: [PumpPart: ChangeSnooze], now: Date
     ) -> Set<PumpPart> {
-        guard settings.changeRemindersOn else { return [] }
+        guard settings.changeRemindersActive else { return [] }
         return Set(PumpPart.allCases.filter { part in
             guard let lastAt = changes[part],
                   let dueAt = PumpCountdown.dueAt(lastAt: lastAt, days: settings.days(for: part)),

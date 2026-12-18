@@ -9,6 +9,13 @@ import Foundation
 /// sensor) or uploads every minute therefore gets the same answer as one reading per five minutes,
 /// and a gap in the readings counts as nothing and not as more of the last value.
 public struct RangeSummary: Equatable, Sendable {
+    /// The range time in target is counted against (owner, 2026-12-18): the one the international
+    /// consensus on time in range recommends (Battelino et al., Diabetes Care 2019), the same for
+    /// everyone and apart from the colours and the reminders' levels. In target from 3.9 to 10.0
+    /// mmol/L (70–180 mg/dL); below and above outside it; of those, under 3.0 mmol/L (54 mg/dL)
+    /// and over 13.9 mmol/L (250 mg/dL) are the two outer bands of the bar.
+    public static let target = GlucoseThresholds(urgentLowMgdl: 53, lowMgdl: 70, highMgdl: 180, urgentHighMgdl: 251)
+
     /// The longest one reading stands for: one missed reading on a five-minute sensor is bridged,
     /// a longer gap is left out.
     public static let maxHold: TimeInterval = 10 * 60
@@ -30,7 +37,7 @@ public struct RangeSummary: Equatable, Sendable {
     public let lowest: Reading?
     public let highest: Reading?
 
-    public init(_ readings: [Reading], window: CurveWindow, thresholds: GlucoseThresholds, now: Date) {
+    public init(_ readings: [Reading], window: CurveWindow, thresholds: GlucoseThresholds = RangeSummary.target, now: Date) {
         self.init(points: ReadingHistory.points(readings, window: window, now: now), span: window.duration, end: now, thresholds: thresholds)
     }
 

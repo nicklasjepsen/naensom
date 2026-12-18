@@ -40,6 +40,11 @@ extension FollowSettings {
         }
     }
 
+    /// On, and reminders as a whole are on (`remindersOn`): the relay sends this one.
+    public func isActive(_ reminder: TrendReminder) -> Bool {
+        remindersOn && isOn(reminder)
+    }
+
     /// The level a reminder applies from, in mg/dL, whether or not it is on.
     public func level(of reminder: TrendReminder) -> Int {
         switch reminder {
@@ -50,21 +55,27 @@ extension FollowSettings {
 
     /// One stepper step in the shown unit, like a colour threshold: 0.1 mmol/L or 1 mg/dL.
     public mutating func stepLevel(of reminder: TrendReminder, by steps: Int) {
-        let next = Glucose.stepped(level(of: reminder), by: steps, unit: unit, in: TrendReminder.levelRange)
+        setLevel(Glucose.stepped(level(of: reminder), by: steps, unit: unit, in: TrendReminder.levelRange), of: reminder)
+    }
+
+    /// A level typed in: that value, kept inside the bounds.
+    public mutating func setLevel(_ mgdl: Int, of reminder: TrendReminder) {
+        let next = TrendReminder.clamp(mgdl)
         switch reminder {
         case .risingFast: risingFastMgdl = next
         case .fallingFast: fallingFastMgdl = next
         }
     }
 
-    /// What the relay gets: the level while the reminder is on, nothing while it is off.
+    /// What the relay gets: the level while the reminder is sent, nothing while it is off or
+    /// reminders as a whole are.
     public func relayLevel(of reminder: TrendReminder) -> Int? {
-        isOn(reminder) ? level(of: reminder) : nil
+        isActive(reminder) ? level(of: reminder) : nil
     }
 
     /// Any reminder the relay sends is on, so it needs the app's device token.
     public var wantsRelayReminders: Bool {
-        alertsOn || risingFastOn || fallingFastOn
+        alertsOn || isActive(.risingFast) || isActive(.fallingFast)
     }
 }
 

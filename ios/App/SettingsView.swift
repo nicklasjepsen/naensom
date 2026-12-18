@@ -2,9 +2,11 @@ import FollowCore
 import SwiftUI
 import UIKit
 
-/// Settings (plan §3): unit, colour thresholds, Live Activity, the low and the high reminder each
-/// with its own switch, the rising-fast and falling-fast reminders with their levels, change reminders, about,
-/// the disclaimer, and "Remove this phone".
+/// Settings (plan §3): unit, colour thresholds, Live Activity, the one switch over every reminder,
+/// the low and the high reminder each with its own switch and level, the rising-fast and
+/// falling-fast reminders with theirs, change reminders, about, the disclaimer, and "Remove this
+/// phone". Every level can be typed or stepped (`LevelRow`). The colours and the reminders'
+/// levels are separate: changing one never moves the other.
 struct SettingsView: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var follow: FollowModel
@@ -50,7 +52,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    thresholdSteppers
+                    colourThresholds
                 } header: {
                     Text(L("settings.colours"))
                 } footer: {
@@ -81,56 +83,13 @@ struct SettingsView: View {
                 .onChange(of: ageStyle) { live.redraw() }
 
                 Section {
-                    ForEach(RangeReminder.allCases, id: \.self) { reminder in
-                        Toggle(Self.label(reminder), isOn: Binding(get: { follow.settings.isOn(reminder) }, set: { app.setRangeReminder(reminder, on: $0) }))
-                    }
-                    if notifications.denied {
-                        Button(L("settings.alerts.denied")) {
-                            if let url = URL(string: UIApplication.openSettingsURLString) {
-                                UIApplication.shared.open(url)
-                            }
-                        }
-                        .font(.footnote)
-                    }
-                } header: {
-                    Text(L("settings.alerts"))
+                    Toggle(L("settings.reminders"), isOn: Binding(get: { follow.settings.remindersOn }, set: { app.setReminders($0) }))
                 } footer: {
-                    Text(L("settings.alerts.footer"))
+                    Text(follow.settings.remindersOn ? L("settings.reminders.footer") : L("settings.reminders.footer.off"))
                 }
 
-                Section {
-                    trendReminder(.risingFast)
-                    trendReminder(.fallingFast)
-                    if notifications.denied {
-                        Button(L("settings.alerts.denied")) {
-                            if let url = URL(string: UIApplication.openSettingsURLString) {
-                                UIApplication.shared.open(url)
-                            }
-                        }
-                        .font(.footnote)
-                    }
-                } header: {
-                    Text(L("settings.trend"))
-                } footer: {
-                    Text(L("settings.trend.footer"))
-                }
-
-                // The demo's changes are made up, and a site without a pump has none to remind about.
-                if follow.settings.changeRemindersOn
-                    || (follow.source?.isDemo == false && follow.pumpChanges?.isEmpty == false) {
-                    Section {
-                        Toggle(L("settings.changeReminders"), isOn: Binding(get: { follow.settings.changeRemindersOn }, set: { app.setChangeReminders($0) }))
-                        if notifications.denied {
-                            Button(L("settings.alerts.denied")) {
-                                if let url = URL(string: UIApplication.openSettingsURLString) {
-                                    UIApplication.shared.open(url)
-                                }
-                            }
-                            .font(.footnote)
-                        }
-                    } footer: {
-                        Text(L("settings.changeReminders.footer"))
-                    }
+                if follow.settings.remindersOn {
+                    reminderSections
                 }
 
                 if let error = relay.error {
@@ -180,9 +139,18 @@ struct SettingsView: View {
             }
             .navigationTitle(L("settings.title"))
             .navigationBarTitleDisplayMode(.inline)
+            // A number pad has no return key: a scroll or the button over the keyboard leaves the
+            // field, which is when a typed level is taken (`LevelRow`).
+            .scrollDismissesKeyboard(.immediately)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L("common.done")) { dismiss() }
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button(L("common.done")) {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
                 }
             }
             .confirmationDialog(L("settings.remove.confirm.title"), isPresented: $confirmRemove, titleVisibility: .visible) {
@@ -200,22 +168,58 @@ struct SettingsView: View {
         }
     }
 
-    @ViewBuilder private var thresholdSteppers: some View {
-        let unit = follow.settings.unit
-        ForEach(GlucoseThresholds.Kind.allCases, id: \.self) { kind in
-            Stepper {
-                HStack {
-                    Text(Self.label(kind))
-                    Spacer()
-                    Text("\(follow.thresholds.formatted(kind, unit: unit, locale: AppLanguage.locale)) \(unit.label)")
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-            } onIncrement: {
-                app.step(kind, by: 1)
-            } onDecrement: {
-                app.step(kind, by: -1)
+    /// The three kinds of reminder, shown while reminders as a whole are on.
+    @ViewBuilder private var reminderSections: some View {
+        Section {
+            rangeReminder(.low)
+            rangeReminder(.high)
+            notificationsDenied
+        } header: {
+            Text(L("settings.alerts"))
+        } footer: {
+            Text(L("settings.alerts.footer"))
+        }
+
+        Section {
+            trendReminder(.risingFast)
+            trendReminder(.fallingFast)
+            notificationsDenied
+        } header: {
+            Text(L("settings.trend"))
+        } footer: {
+            Text(L("settings.trend.footer"))
+        }
+
+        // The demo's changes are made up, and a site without a pump has none to remind about.
+        if follow.settings.changeRemindersOn
+            || (follow.source?.isDemo == false && follow.pumpChanges?.isEmpty == false) {
+            Section {
+                Toggle(L("settings.changeReminders"), isOn: Binding(get: { follow.settings.changeRemindersOn }, set: { app.setChangeReminders($0) }))
+                notificationsDenied
+            } footer: {
+                Text(L("settings.changeReminders.footer"))
             }
+        }
+    }
+
+    /// Where to allow notifications, once the user has said no to them.
+    @ViewBuilder private var notificationsDenied: some View {
+        if notifications.denied {
+            Button(L("settings.alerts.denied")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            .font(.footnote)
+        }
+    }
+
+    @ViewBuilder private var colourThresholds: some View {
+        ForEach(GlucoseThresholds.Kind.allCases, id: \.self) { kind in
+            LevelRow(
+                title: Self.label(kind), mgdl: follow.thresholds[kind], unit: follow.settings.unit,
+                set: { app.setThreshold(kind, to: $0) }, step: { app.step(kind, by: $0) }
+            )
         }
         if follow.source?.isDemo == false {
             Button(L("settings.colours.reset")) { app.resetThresholds() }
@@ -224,24 +228,25 @@ struct SettingsView: View {
         }
     }
 
+    /// The low or the high reminder: its switch and, while it is on, the level it applies from.
+    @ViewBuilder private func rangeReminder(_ reminder: RangeReminder) -> some View {
+        Toggle(Self.label(reminder), isOn: Binding(get: { follow.settings.isOn(reminder) }, set: { app.setRangeReminder(reminder, on: $0) }))
+        if follow.settings.isOn(reminder) {
+            LevelRow(
+                title: Self.levelLabel(reminder), mgdl: follow.settings.level(of: reminder), unit: follow.settings.unit,
+                set: { app.setRangeLevel(reminder, to: $0) }, step: { app.stepRangeLevel(reminder, by: $0) }
+            )
+        }
+    }
+
     /// One trend reminder: its switch and, while it is on, the level it applies from.
     @ViewBuilder private func trendReminder(_ reminder: TrendReminder) -> some View {
-        let unit = follow.settings.unit
         Toggle(Self.label(reminder), isOn: Binding(get: { follow.settings.isOn(reminder) }, set: { app.setTrendReminder(reminder, on: $0) }))
         if follow.settings.isOn(reminder) {
-            Stepper {
-                HStack {
-                    Text(Self.levelLabel(reminder))
-                    Spacer()
-                    Text("\(Glucose.format(follow.settings.level(of: reminder), unit: unit, locale: AppLanguage.locale)) \(unit.label)")
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-            } onIncrement: {
-                app.stepTrendLevel(reminder, by: 1)
-            } onDecrement: {
-                app.stepTrendLevel(reminder, by: -1)
-            }
+            LevelRow(
+                title: Self.levelLabel(reminder), mgdl: follow.settings.level(of: reminder), unit: follow.settings.unit,
+                set: { app.setTrendLevel(reminder, to: $0) }, step: { app.stepTrendLevel(reminder, by: $0) }
+            )
         }
     }
 
@@ -249,6 +254,13 @@ struct SettingsView: View {
         switch reminder {
         case .low: return L("settings.alerts.low")
         case .high: return L("settings.alerts.high")
+        }
+    }
+
+    private static func levelLabel(_ reminder: RangeReminder) -> String {
+        switch reminder {
+        case .low: return L("settings.alerts.low.level")
+        case .high: return L("settings.alerts.high.level")
         }
     }
 

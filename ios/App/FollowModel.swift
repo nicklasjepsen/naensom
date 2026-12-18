@@ -13,7 +13,7 @@ final class FollowModel: ObservableObject {
     @Published private(set) var error: NightscoutError?
     /// The colour thresholds in force (ThresholdStore: the user's, the site's, or Nightscout's defaults).
     @Published private(set) var thresholds: GlucoseThresholds = ThresholdStore.current
-    @Published private(set) var settings: FollowSettings = SettingsStore.load()
+    @Published private(set) var settings: FollowSettings = SettingsStore.loadAndUpgrade()
     /// The newest reservoir and site fill the pump recorded, or nil before the first read or when the
     /// site cannot give them (no pump events, a token without access to treatments).
     @Published private(set) var pumpChanges: PumpChanges?
@@ -169,6 +169,14 @@ final class FollowModel: ObservableObject {
     /// One stepper press in the shown unit; saved as the user's own values.
     func step(_ kind: GlucoseThresholds.Kind, by steps: Int) {
         let next = thresholds.stepped(kind, by: steps, unit: settings.unit)
+        guard next != thresholds else { return }
+        ThresholdStore.user = next
+        thresholds = ThresholdStore.current
+    }
+
+    /// A value typed in, in mg/dL; saved as the user's own values.
+    func set(_ kind: GlucoseThresholds.Kind, to mgdl: Int) {
+        let next = thresholds.setting(kind, to: mgdl)
         guard next != thresholds else { return }
         ThresholdStore.user = next
         thresholds = ThresholdStore.current

@@ -2,7 +2,9 @@ import Foundation
 
 /// The four values that colour a reading (owner, 2026-11-08): green inside the target range, yellow
 /// between a target edge and its urgent value, red at or beyond an urgent value, grey when stale.
-/// Colours only: they raise no alarm, and the value, arrow and age are always shown with them.
+/// Colours only: they raise no alarm, and the value, arrow and age are always shown with them. The
+/// low and the high reminder have their own levels (`RangeReminder`), and time in target is counted
+/// against a range of its own (`RangeSummary.target`); neither follows these.
 ///
 /// Stored in mg/dL, the unit Nightscout's API uses, so a threshold never drifts by rounding when the
 /// unit changes. The defaults are Nightscout's own (`bgLow`, `bgTargetBottom`, `bgTargetTop`,
@@ -74,6 +76,14 @@ public struct GlucoseThresholds: Codable, Equatable, Hashable, Sendable {
     public func stepped(_ kind: Kind, by steps: Int, unit: GlucoseUnit) -> GlucoseThresholds {
         var next = self
         next[kind] = Glucose.stepped(self[kind], by: steps, unit: unit, in: allowedRange(for: kind))
+        return next
+    }
+
+    /// One threshold typed in: that value, kept between its neighbours like a stepped one.
+    public func setting(_ kind: Kind, to mgdl: Int) -> GlucoseThresholds {
+        var next = self
+        let range = allowedRange(for: kind)
+        next[kind] = min(max(mgdl, range.lowerBound), range.upperBound)
         return next
     }
 
